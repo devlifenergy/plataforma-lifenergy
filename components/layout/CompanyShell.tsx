@@ -6,6 +6,7 @@ type MenuItem = {
   href: string;
   superAdminOnly?: boolean;
   hiddenForSuperAdmin?: boolean;
+  allowedRoles?: string[];
 };
 
 const menuItems: MenuItem[] = [
@@ -18,6 +19,7 @@ const menuItems: MenuItem[] = [
   { label: "PDI Lifenergy", href: "/painel/pdi-corporativo", hiddenForSuperAdmin: true },
   { label: "Biblioteca Técnica", href: "/painel/biblioteca-tecnica" },
   { label: "Trilha Lifenergy", href: "/painel/pdi", hiddenForSuperAdmin: true },
+  { label: "Codificação V2 (Sandbox)", href: "/painel/codificacao-v2", allowedRoles: ["super_admin", "organization_admin"] },
   { label: "Empresas", href: "/painel/empresas", superAdminOnly: true },
   { label: "Auditoria", href: "/painel/auditoria", superAdminOnly: true },
   { label: "Laudos", href: "/painel/exportacoes", superAdminOnly: true },
@@ -38,6 +40,7 @@ export function CompanyShell({
 }: CompanyShellProps) {
   const isSuperAdmin = role === "super_admin";
   const visibleMenuItems = menuItems.filter((item) => {
+    if (item.allowedRoles && !item.allowedRoles.includes(role)) return false;
     if (item.superAdminOnly && !isSuperAdmin) return false;
     if (item.hiddenForSuperAdmin && isSuperAdmin) return false;
     return true;
