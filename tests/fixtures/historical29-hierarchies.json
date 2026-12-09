@@ -1,0 +1,217 @@
+{
+  "schema": "lifenergy_v2_historical29_hierarchy_structural_regression_v1",
+  "source": "Auditoria tecnica 29 relatorios Modelo 4 v4 (04-12-2026); sem texto ou identificadores pessoais",
+  "limitations": "Nao contem t1/t2/t3, codigo canonico do fractal, k/n ou comprovacao independente da codificacao. Nao serve para recalcular energia/ondas.",
+  "cases": [
+    {
+      "case": "A01",
+      "hierarchies": [
+        "321",
+        "123",
+        "312"
+      ]
+    },
+    {
+      "case": "A04",
+      "hierarchies": [
+        "321",
+        "312",
+        "312"
+      ]
+    },
+    {
+      "case": "A05",
+      "hierarchies": [
+        "132",
+        "213",
+        "132"
+      ]
+    },
+    {
+      "case": "A06",
+      "hierarchies": [
+        "231"
+      ]
+    },
+    {
+      "case": "A07",
+      "hierarchies": [
+        "312"
+      ]
+    },
+    {
+      "case": "A08",
+      "hierarchies": [
+        "123"
+      ]
+    },
+    {
+      "case": "A09",
+      "hierarchies": [
+        "312",
+        "213",
+        "321"
+      ]
+    },
+    {
+      "case": "A10",
+      "hierarchies": [
+        "312"
+      ]
+    },
+    {
+      "case": "A11",
+      "hierarchies": [
+        "321",
+        "321",
+        "213"
+      ]
+    },
+    {
+      "case": "A12",
+      "hierarchies": [
+        "123"
+      ]
+    },
+    {
+      "case": "A13",
+      "hierarchies": [
+        "321",
+        "321",
+        "321"
+      ]
+    },
+    {
+      "case": "A14",
+      "hierarchies": [
+        "123"
+      ]
+    },
+    {
+      "case": "A15",
+      "hierarchies": [
+        "123"
+      ]
+    },
+    {
+      "case": "A16",
+      "hierarchies": [
+        "213"
+      ]
+    },
+    {
+      "case": "A18",
+      "hierarchies": [
+        "321",
+        "321",
+        "312"
+      ]
+    },
+    {
+      "case": "A19",
+      "hierarchies": [
+        "312"
+      ]
+    },
+    {
+      "case": "A20",
+      "hierarchies": [
+        "123"
+      ]
+    },
+    {
+      "case": "A21",
+      "hierarchies": [
+        "312",
+        "123",
+        "312"
+      ]
+    },
+    {
+      "case": "A22",
+      "hierarchies": [
+        "321",
+        "123",
+        "213"
+      ]
+    },
+    {
+      "case": "A23",
+      "hierarchies": [
+        "312",
+        "132",
+        "132"
+      ]
+    },
+    {
+      "case": "A24",
+      "hierarchies": [
+        "213",
+        "231",
+        "123"
+      ]
+    },
+    {
+      "case": "A25",
+      "hierarchies": [
+        "321",
+        "132",
+        "312"
+      ]
+    },
+    {
+      "case": "A27",
+      "hierarchies": [
+        "231",
+        "321",
+        "321"
+      ]
+    },
+    {
+      "case": "A28",
+      "hierarchies": [
+        "213",
+        "213",
+        "321"
+      ]
+    },
+    {
+      "case": "A29",
+      "hierarchies": [
+        "321",
+        "312",
+        "321"
+      ]
+    },
+    {
+      "case": "A30",
+      "hierarchies": [
+        "321",
+        "321"
+      ]
+    },
+    {
+      "case": "A31",
+      "hierarchies": [
+        "321",
+        "321",
+        "321"
+      ]
+    },
+    {
+      "case": "A32",
+      "hierarchies": [
+        "321",
+        "231",
+        "231"
+      ]
+    },
+    {
+      "case": "A33",
+      "hierarchies": [
+        "132",
+        "123"
+      ]
+    }
+  ]
+}
