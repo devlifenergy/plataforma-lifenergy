@@ -1,0 +1,106 @@
+/**
+ * Relatório Lifenergy V2 no fluxo autenticado existente.
+ * NÃO libera acesso público, NÃO salva documento e NÃO modifica V1.
+ * Cálculo matemático: serviços originais mathV2/core e automaticCodingEngine.
+ * Chamada OpenAI: classificador existente, exclusivamente servidor.
+ * Restrição adicional: Supabase Sandbox; jamais utilizar no banco de produção.
+ */
+import { NextResponse } from 'next/server';
+import { createAdminClient } from '@/lib/supabaseAdmin';
+import { loadLifenergyV1ReportData } from '@/services/reports/lifenergyV1Data';
+import { classifyFormAutomatically } from '@/services/mathV2/automaticCodingOpenAI';
+import { prepareAutomaticExperimentalV2 } from '@/services/mathV2/automaticCodingEngine';
+import { auditMeasuredTiming } from '@/services/mathV2/realTimingAudit';
+import { resolveAppliedFractal, auditFractalMatrix } from '@/services/mathV2/matrixAdapter';
+import type { AutomaticFractalRow } from '@/services/mathV2/automaticCodingEngine';
+import { buildLifenergyV2Docx, buildLifenergyV2ReportFileName } from '@/services/reports/lifenergyV1Docx';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
+type Context = { params: Promise<{responseId:string}> };
+const SANDBOX_HOST = 'rlomawofdcfcvoimasgq.supabase.co';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const headersNoStore = { 'Cache-Control': 'private, no-store, max-age=0', 'X-Content-Type-Options': 'nosniff' };
+function fail(error:string,status:number){return NextResponse.json({error},{status,headers:headersNoStore});}
+function filenameHeader(fileName:string){
+  const fallback=fileName.replace(/[^a-zA-Z0-9_.-]/g,'_');
+  return `attachment; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
+}
+
+export async function POST(request:Request, context:Context){
+  // Proteção contra disparo cross-site com cookies; sem token/UUID como autorização.
+  const origin=request.headers.get('origin');
+  if(!origin || origin !== new URL(request.url).origin) return fail('Origem da requisição não autorizada.',403);
+
+  let supabaseHost='';
+  try { supabaseHost=new URL(process.env.NEXT_PUBLIC_SUPABASE_URL??'').hostname; } catch {}
+  if(supabaseHost!==SANDBOX_HOST){
+    return fail('Relatório V2 habilitado somente no Supabase Sandbox.',403);
+  }
+
+  const {responseId}=await context.params;
+  if(!UUID.test(responseId??'')) return fail('Identificador de aplicação inválido.',400);
+
+  try {
+    // Esta é a MESMA rotina de autenticação e segregação por organização do relatório V1.
+    // getUser() valida a sessão antes de qualquer leitura de resposta pelo serviço administrativo.
+    const data=await loadLifenergyV1ReportData(responseId);
+    if(!['super_admin','organization_admin'].includes(data.profile.role) ||
+      (data.profile.role!=='super_admin' && data.profile.organization_id!==data.organization.id)){
+      return fail('Perfil sem autorização para gerar relatório.',403);
+    }
+    if(!['completed','exported'].includes(data.journey.status)){
+      return fail('A aplicação precisa estar concluída para gerar o relatório.',422);
+    }
+
+    const admin=createAdminClient();
+    const {data:raw,error}=await admin.from('journey_response_fractals')
+      .select('position,vortex,connection_point,fractal_code,presented_activity,response_1,response_2,response_3,justification_1,justification_2,justification_3,hierarchy_1,hierarchy_2,hierarchy_3,response_1_duration_ms,response_2_duration_ms,response_3_duration_ms,timing_capture_version,response_timing_metadata')
+      .eq('journey_response_id',responseId).order('position',{ascending:true});
+    if(error) throw new Error('Falha ao carregar os fractais da aplicação autorizada.');
+    const rows=(raw??[]) as AutomaticFractalRow[];
+    if(rows.length<1||rows.length>3) return fail('Esta aplicação não possui 1 a 3 fractais estruturados.',422);
+    if(!auditFractalMatrix().ready) return fail('A matriz oficial de fractais precisa ser verificada antes do cálculo V2.',422);
+    for(const row of rows){
+      if(![1,2,3].includes(row.position) ||
+        [row.response_1,row.response_2,row.response_3,row.justification_1,row.justification_2,row.justification_3]
+          .some(v=>typeof v!=='string'||!v.trim()||v.length>10000)){
+        return fail('A aplicação contém uma resposta ou justificativa inválida para o V2.',422);
+      }
+      try{resolveAppliedFractal(row.vortex??'',row.connection_point??'',row.fractal_code??'');}
+      catch{return fail('Fractal aplicado não localizado na matriz oficial.',422);}
+    }
+    // Pré-auditoria evita qualquer cobrança da OpenAI para respostas sem tempos reais.
+    const preflight=auditMeasuredTiming(rows);
+    if(!preflight.canAnalyzeMeasuredTiming){
+      return fail('Relatório V2 indisponível: esta aplicação não possui tempos reais íntegros para todas as respostas. O relatório V1 continua disponível.',422);
+    }
+
+    const {classification,model}=await classifyFormAutomatically(rows);
+    const prepared=prepareAutomaticExperimentalV2(rows,classification,responseId);
+    if(prepared.status!=='experimental_calculated_not_validated_for_reports' || !prepared.result){
+      // Nenhum cálculo parcial é apresentado como laudo.
+      return fail('A classificação automática identificou ambiguidades ou inconsistências. Nenhum relatório V2 foi emitido; utilize o relatório V1.',422);
+    }
+
+    const docx=buildLifenergyV2Docx(data,rows,prepared.result,prepared.automaticGate,model);
+    const filename=buildLifenergyV2ReportFileName(data);
+    return new Response(docx as unknown as BodyInit,{
+      status:200,
+      headers:{...headersNoStore,
+        'Content-Type':'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'Content-Disposition':filenameHeader(filename),
+      },
+    });
+  } catch (e) {
+    const msg=e instanceof Error?e.message:'Falha inesperada.';
+    if(msg.includes('não autenticado')) return fail('Faça login para gerar o relatório.',401);
+    if(msg.includes('não tem permissão')) return fail('Aplicação não encontrada ou sem permissão.',404);
+    if(msg.includes('não encontrada')||msg.includes('não encontrado'))return fail('Aplicação não encontrada ou sem permissão.',404);
+    console.error('LIFENERGY_V2_REPORT_FAILURE',msg.slice(0,240));
+    // Não enviar textos pessoais, respostas ou erros da API OpenAI ao navegador.
+    return fail('Não foi possível gerar o relatório V2. Verifique os registros do servidor Sandbox.',502);
+  }
+}

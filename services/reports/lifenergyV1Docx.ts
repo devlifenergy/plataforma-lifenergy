@@ -609,3 +609,161 @@ export function buildLifenergyV1Docx(
 
   return createZip(entries);
 }
+
+/**
+ * DOCX do Modelo Matemático Lifenergy V2, reutilizando os utilitários e a logomarca
+ * do relatório existente. ANEXO ADITIVO: não altera nenhuma função do V1.
+ * Esta saída contém os resultados matemáticos efetivamente calculados, as
+ * classificações fundamentadas e as respostas originais. Não cria indicadores V1.
+ * Em calibração: os seis gráficos finais e a camada interpretativa ampliada
+ * do modelo de referência ainda não estão incorporados neste primeiro DOCX.
+ */
+type V2Calculation = ReturnType<typeof import('../mathV2/core').calculateLifenergyV2>;
+type V2CodingGate = import('../mathV2/automaticCodingGate').CodingGateResult;
+type V2FractalRow = import('../mathV2/automaticCodingEngine').AutomaticFractalRow;
+
+const v2Percent = (fraction:number) => `${(fraction*100).toFixed(1).replace('.',',')}%`;
+const v2Number = (value:number,precision=2)=>value.toFixed(precision).replace('.',',');
+const v2VortexName: Record<string,string> = {
+  consigo:'Relação consigo',outro:'Relação com o outro',todo:'Relação com o todo',
+};
+
+export function buildLifenergyV2ReportFileName(data:LifenergyV1ReportData){
+  return `Relatorio_Lifenergy_V2_${fileSafe(data.response.full_name)}.docx`;
+}
+
+function v2DocXml(data:LifenergyV1ReportData,rows:readonly V2FractalRow[],result:V2Calculation,gate:V2CodingGate,model:string){
+  const vortices=['consigo','outro','todo'] as const;
+  const fields=result.aggregates.vortex;
+  const ordered=[...vortices].sort((a,b)=>fields[b].totalPct-fields[a].totalPct);
+  const strongest=ordered[0];
+  const knownPoints=new Map(result.points.map(p=>[p.id,p.name]));
+  const coding=new Map(gate.decisions.map(d=>[`${d.fractalPosition}:${d.responseOrder}`,d]));
+  const applied=new Map(rows.map(r=>[r.position,r]));
+  const summaries=[
+    'A energia total se distribui entre '+v2VortexName[strongest]+' ('+v2Percent(fields[strongest].totalPct)+'), '+
+      v2VortexName[ordered[1]]+' ('+v2Percent(fields[ordered[1]].totalPct)+') e '+
+      v2VortexName[ordered[2]]+' ('+v2Percent(fields[ordered[2]].totalPct)+').',
+    'A medida de '+v2Percent(result.measuredFraction)+' representa a parcela revelada diretamente; '+
+      'a parcela restante corresponde à projeção por ressonância definida no modelo. '+
+      'A nitidez média é '+v2Percent(result.clarityMean)+'.',
+    'A transformação média é '+v2Percent(result.transformationMean)+', obtida pelas inversões entre '+
+      'ordem espontânea e hierarquia. O ponto dominante por energia revelada é '+result.dominant.name+'.',
+    'Esses indicadores descrevem relações internas ao modelo matemático, não medições físicas nem diagnósticos clínicos.',
+  ];
+  const pointRows=[['Ponto de conexão','Campo','Revelada (M%)','Total (E%)','Nitidez'],
+    ...[...result.points].sort((a,b)=>b.totalPct-a.totalPct).map(p=>[
+      p.name,v2VortexName[p.vortex],v2Percent(p.measuredPct),v2Percent(p.totalPct),v2Percent(p.clarity),
+    ])
+  ];
+  const fieldRows=[['Campo','Energia total (E%)','Energia revelada (M%)','Ressonância (p.p.)'],
+    ...vortices.map(v=>[v2VortexName[v],v2Percent(fields[v].totalPct),v2Percent(fields[v].measuredPct),
+      v2Percent(fields[v].totalPct-fields[v].measuredPct)])
+  ];
+  const vertexRows=[['Vértice','Energia total (E%)','Energia revelada (M%)'],
+    ...(['3','6','9'] as const).map(k=>[k,v2Percent(result.aggregates.vertex[k].totalPct),v2Percent(result.aggregates.vertex[k].measuredPct)]),
+  ];
+  const hemisphereRows=[['Lado','Energia total (E%)','Energia revelada (M%)'],
+    ...(['HE','HD'] as const).map(k=>[k,v2Percent(result.aggregates.hemisphere[k].totalPct),v2Percent(result.aggregates.hemisphere[k].measuredPct)]),
+  ];
+  const fractalBlocks=result.fractals.map((fr,i)=>{
+    const source=applied.get(i+1);
+    const intro=source?.presented_activity??fr.code;
+    const responseRows=[['Nº','Resposta','Hierarquia','Tempo real (s)'],
+      ...([1,2,3] as const).map(n=>[String(n),source?.[`response_${n}`]??'',
+        String(source?.[`hierarchy_${n}`]??''),v2Number((source?.[`response_${n}_duration_ms`]??0)/1000,2)]),
+    ];
+    const decisions=[['Resposta','Ponto principal','Ponto secundário','Fundamento textual'],
+      ...([1,2,3] as const).map(n=>{
+        const c=coding.get(`${i+1}:${n}`);
+        return [String(n),c?.principal?knownPoints.get(c.principal as typeof result.points[number]['id'])??c.principal:'-',
+          c?.secondary?knownPoints.get(c.secondary as typeof result.points[number]['id'])??c.secondary:'Não atribuído',
+          c ? `Evidência: ${c.evidence}. Motivo: ${c.rationale}. Confiança: ${c.confidence}.` : ''];
+      }),
+    ];
+    const rhythm=fr.responses.map(r=>`Resposta ${r.order}: fluência ${v2Number(r.fluency,2)}, `+
+      `ritmo ${r.band===1?'rápido':r.band===-1?'lento':'esperado'}, `+
+      `amplitude ${v2Number(r.amplitude,3)}, energia efetiva ${v2Number(r.effectiveEnergy,3)}.`).join(' ');
+    return [heading2(`Fractal ${i+1} — ${intro}`),
+      paragraph(`Código ${fr.code} · Peso de proximidade P=${v2Number(fr.P,3)} · Fibonacci F=${fr.fib} · `+
+      `Sintonia ${v2Percent(fr.synchrony)} · Transformação ${v2Percent(fr.transformation)}`),
+      table(responseRows,{widths:[550,4600,1250,1650]}),
+      paragraph('Classificação automática fundamentada no texto e na justificativa de cada resposta:'),
+      table(decisions,{widths:[620,1600,1600,3900]}),
+      paragraph(rhythm),
+    ].join('');
+  }).join('');
+  const trailRows=[['Campo','Ponto sugerido','Fractal'],
+    ...result.trail.map(t=>[v2VortexName[t.vortex],t.pointName??'Não encontrado',t.fractalK?`k=${t.fractalK}`:'-'])
+  ];
+  const body=[
+    paragraph('RELATÓRIO LIFENERGY V2',{style:'Title'}),
+    paragraph('Modelo matemático de 03/12/2026 — Saída em calibração no Sandbox',{center:true,color:'666666',size:18}),
+    heading1('1. Identificação'),
+    paragraph(`Avaliado: ${data.response.full_name}. Empresa: ${data.organization.name}. Aplicação: ${data.journey.code}.`),
+    paragraph(`CPF: ${data.response.cpf||'Não informado'}. E-mail: ${data.response.email||'Não informado'}. `+
+      `Data de nascimento: ${formatDate(data.response.birth_date)}. Naturalidade: ${data.response.naturalidade||'Não informada'}.`),
+    paragraph(`Data da aplicação: ${formatDate(data.response.application_date)}. `+
+      `Objetivo de participação: ${data.response.participation_objective||'Não informado'}.`),
+    heading1('2. Registro da aplicação'),
+    paragraph(`Tipo: ${data.response.application_type||'Não informado'}. Aplicador: ${data.response.applicator_name||data.journey.applicator_name||'Não informado'}. `+
+      `Escolha da atividade: ${data.response.activity_choice||'Não informada'}.`),
+    paragraph(`Foram processados ${rows.length} fractais e ${rows.length*3} respostas, com hierarquia e duração reais capturadas pelo formulário. `+
+      `A referência temporal da pessoa (mediana) é ${v2Number(result.referenceSeconds,2)} segundos.`),
+    heading1('3. Registro de dados e classificação automática'),
+    fractalBlocks,
+    heading1('4. Síntese matemática dos padrões observados'),
+    ...summaries.map(p=>paragraph(p)),
+    heading1('5. Distribuição da energia pelos campos'),
+    table(fieldRows,{widths:[2500,1750,1750,1900]}),
+    heading2('Vértices de Tesla'),table(vertexRows,{widths:[1500,2500,2500]}),
+    heading2('Hemisférios'),table(hemisphereRows,{widths:[1500,2500,2500]}),
+    heading1('6. Distribuição nos 18 pontos de conexão'),
+    table(pointRows,{widths:[2050,1600,1400,1400,1400]}),
+    heading1('7. Trilha de desenvolvimento calculada'),
+    paragraph('A trilha utiliza o circuito 1 → 2 → 4 → 8 → 7 → 5, priorizando pontos sem energia revelada e os campos menos explorados.'),
+    table(trailRows,{widths:[2450,2900,1350]}),
+    heading1('8. Método e limites de interpretação'),
+    paragraph(`Motor: ${result.modelVersion}. Classificador OpenAI: ${model}. `+
+      `Fonte temporal: ${result.timingSource}. Frequências e sintonia decorrem da formulação matemática V2.`),
+    paragraph('As classificações qualitativas são automáticas e passaram nas verificações estruturais e textuais; '+
+      'não constituem prova independente de validade psicológica. A interpretação ampliada e os seis gráficos '+
+      'do relatório de referência estão em desenvolvimento. Não utilizar como laudo profissional definitivo.'),
+  ].join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+  <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+  xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+   <w:body>${body}<w:sectPr>
+    <w:headerReference w:type="default" r:id="rId3"/>
+    <w:footerReference w:type="default" r:id="rId2"/>
+    <w:pgSz w:w="11906" w:h="16838"/>
+    <w:pgMar w:top="1417" w:right="1000" w:bottom="1134" w:left="1000" w:header="708" w:footer="708" w:gutter="0"/>
+   </w:sectPr></w:body></w:document>`;
+}
+
+export function buildLifenergyV2Docx(
+  data:LifenergyV1ReportData,
+  rows:readonly V2FractalRow[],
+  result:V2Calculation,
+  gate:V2CodingGate,
+  model:string,
+){
+  if(!gate.acceptedForExperiment||gate.decisions.length!==rows.length*3){
+    throw new Error('Dados de codificação V2 não aprovados pelo validador automático.');
+  }
+  const logoMedia=getOrganizationLogoMedia(data);
+  const entries:Array<{name:string;data:string|Buffer}>=[
+    {name:'[Content_Types].xml',data:contentTypesXml},
+    {name:'_rels/.rels',data:relsXml},
+    {name:'docProps/core.xml',data:coreXml()},
+    {name:'docProps/app.xml',data:appXml},
+    {name:'word/_rels/document.xml.rels',data:documentRelsXml},
+    {name:'word/_rels/header1.xml.rels',data:buildHeaderRelsXml(logoMedia)},
+    {name:'word/styles.xml',data:stylesXml},
+    {name:'word/footer1.xml',data:footerXml.replace('Plataforma Lifenergy · Desenvolvimento Humano','Lifenergy Digital · Modelo V2')},
+    {name:'word/header1.xml',data:buildLogoHeaderXml(data,'RELATÓRIO LIFENERGY V2',`Empresa: ${data.organization.name}`)},
+    {name:'word/document.xml',data:v2DocXml(data,rows,result,gate,model)},
+  ];
+  if(logoMedia)entries.push({name:`word/media/company_logo.${logoMedia.extension}`,data:logoMedia.buffer});
+  return createZip(entries);
+}

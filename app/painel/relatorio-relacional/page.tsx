@@ -75,11 +75,18 @@ export default async function RelatorioRelacionalPage() {
                       <h3 className="mt-1 text-lg font-bold text-[#173A40]">{item.participant_name}</h3>
                       <p className="mt-1 text-sm text-slate-500">{stored ? "Relatório já gerado e salvo" : "Novo relatório disponível para geração"}</p>
                     </div>
-                    <GenerateReportButton
-                      responseId={responseId}
-                      label={stored ? "Baixar relatório" : "Gerar relatório"}
-                      disabledReason={noLicense ? "Sem licenças disponíveis para gerar um novo relatório." : null}
-                    />
+                    <div className="flex flex-wrap items-start gap-3">
+                      <GenerateReportButton
+                        responseId={responseId}
+                        label={stored ? "Baixar relatório" : "Gerar relatório"}
+                        disabledReason={noLicense ? "Sem licenças disponíveis para gerar um novo relatório." : null}
+                      />
+                      <GenerateReportButton
+                        responseId={responseId}
+                        modelVersion="v2"
+                        label="Gerar relatório V2"
+                      />
+                    </div>
                   </div>
                 );
               })}

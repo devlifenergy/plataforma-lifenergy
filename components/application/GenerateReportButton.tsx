@@ -8,6 +8,7 @@ type GenerateReportButtonProps = {
   allowRegenerate?: boolean;
   disabledReason?: string | null;
   label?: string;
+  modelVersion?: "v1" | "v2";
 };
 
 type ReportDownload = {
@@ -39,9 +40,9 @@ function getFileNameFromContentDisposition(contentDisposition: string | null) {
   return "Relatorio_Lifenergy.docx";
 }
 
-async function fetchReport(url: string): Promise<ReportDownload> {
+async function fetchReport(url: string, method: "GET" | "POST" = "GET"): Promise<ReportDownload> {
   const response = await fetch(url, {
-    method: "GET",
+    method,
     cache: "no-store",
   });
 
@@ -94,6 +95,7 @@ export function GenerateReportButton({
   allowRegenerate = false,
   disabledReason = null,
   label = "Gerar relatório",
+  modelVersion = "v1",
 }: GenerateReportButtonProps) {
   const [activeAction, setActiveAction] = useState<"generate" | "regenerate" | null>(
     null
@@ -103,7 +105,7 @@ export function GenerateReportButton({
 
   const isBusy = Boolean(activeAction);
   const isBlocked = Boolean(disabledReason);
-  const baseUrl = `/api/reports/lifenergy-v1/${encodeURIComponent(responseId)}`;
+  const baseUrl = `/api/reports/lifenergy-${modelVersion}/${encodeURIComponent(responseId)}`;
 
   function releaseButton(nextMessage: string | null) {
     requestInFlightRef.current = false;
@@ -136,7 +138,7 @@ export function GenerateReportButton({
        * Depois liberamos visualmente o botão.
        * Só então dispararmos o download nativo.
        */
-      const report = await fetchReport(url);
+      const report = await fetchReport(url, modelVersion === "v2" ? "POST" : "GET");
 
       releaseButton("Relatório pronto. Download iniciado.");
 
