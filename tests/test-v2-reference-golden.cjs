@@ -24,6 +24,18 @@ close(r.aggregates.vortex.outro.totalPct,.2909,'Outro');
 close(r.aggregates.vortex.todo.totalPct,.3887,'Todo');
 close(r.measuredFraction,.3336,'Energia medida');
 close(r.clarityMean,.6715,'Nitidez');
+for(const [field,val] of Object.entries({consigo:.122535,outro:.062367,todo:.148657}))
+  close(r.aggregates.vortex[field].measuredPct,val,'Revelado '+field,0.00008);
+for(const [vertex,val] of Object.entries({'3':.367411,'6':.384169,'9':.248420}))
+  close(r.aggregates.vertex[vertex].totalPct,val,'Vértice '+vertex,0.00008);
+for(const [vertex,val] of Object.entries({'3':.046575,'6':.234436,'9':.052547}))
+  close(r.aggregates.vertex[vertex].measuredPct,val,'Vértice medido '+vertex,0.00008);
+for(const [half,val] of Object.entries({HE:.494209,HD:.505791}))
+  close(r.aggregates.hemisphere[half].totalPct,val,'Hemisfério '+half,0.00008);
+for(const [half,val] of Object.entries({HE:.054415,HD:.279143}))
+  close(r.aggregates.hemisphere[half].measuredPct,val,'Hemisfério medido '+half,0.00008);
+assert.equal(r.points.filter(x=>x.revealed>0).length,8,'Oito pontos ativados no caso');
+
 close(r.transformationMean,.7777777777777778,'Transformação',1e-9);
 assert.equal(r.referenceSeconds,14.136,'Mediana das 9 respostas');
 assert.equal(r.numericalMethod.synchronySamples,2000,'Amostragem de referencia');
