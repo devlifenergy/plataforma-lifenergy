@@ -484,7 +484,7 @@ function groupsGraphic(n:V2EditorialNarrative,r:Calculation):N{
   const w=1100,height=560,a=frame('Três grupos de padrões organizam a leitura',
     'Cada grupo reúne pontos ativados nas respostas que compartilham o mesmo sentido.',w,height);
   const colors=[TEAL,'#D9A21B','#8E7CC3'],positions=[[27,87],[564,87],[27,315]];
-  const revealedNames=new Set(r.points.filter(p=>p.revealed>1e-10).map(p=>p.name));
+  const revealedNames=new Set<string>(r.points.filter(p=>p.revealed>1e-10).map(p=>p.name));
   n.groups.slice(0,3).forEach((g,i)=>{
     const [x,y]=positions[i],col=colors[i],width=507,height=205;
     a.push(R(x,y,width,height,'#FFFFFF',12,{stroke:col,strokeWidth:2}),
