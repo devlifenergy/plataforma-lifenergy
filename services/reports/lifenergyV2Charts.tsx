@@ -4,7 +4,6 @@
  * Todos os traçados e percentuais vêm exclusivamente do cálculo determinístico.
  */
 import sharp from 'sharp';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement as h } from 'react';
 import type { calculateLifenergyV2 } from '../mathV2/core';
 import { CONNECTION_POINTS } from '../mathV2/matrix';
@@ -44,10 +43,36 @@ function frame(title:string,subtitle:string,w=1100,height=520):N[]{
   return [R(0,0,w,68,'#F1F7F7'),R(0,0,8,height,TEAL),T(27,30,title,22,TEAL,700),
     T(27,54,subtitle,14,GRAY),L(0,68,w,68,BORDER,1)];
 }
+// Serialização de SVG sem react-dom/server: o Next.js proíbe importar esse módulo
+// de rotas App Router durante a compilação Turbopack.
+const SVG_NAMES: Record<string,string> = {
+  viewBox:'viewBox',strokeWidth:'stroke-width',strokeOpacity:'stroke-opacity',
+  strokeDasharray:'stroke-dasharray',textAnchor:'text-anchor',fontFamily:'font-family',
+  fontSize:'font-size',fontWeight:'font-weight',
+};
+function svgEscape(value:unknown):string {
+  return String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+}
+function svgMarkup(node:unknown):string {
+  if(node==null || node===false || node===true)return '';
+  if(Array.isArray(node))return node.map(svgMarkup).join('');
+  if(typeof node==='string'||typeof node==='number')return svgEscape(node);
+  if(typeof node!=='object')return '';
+  const element=node as {type:unknown;props?:Record<string,unknown>};
+  if(typeof element.type!=='string' ||
+    !['svg','rect','circle','line','path','text'].includes(element.type))
+    throw new Error('Elemento SVG desconhecido no relatório V2.');
+  const properties=element.props||{};
+  const attributes=Object.entries(properties).filter(([key,value])=>
+    key!=='children' && value!==undefined && value!==null && value!==false)
+    .map(([key,value])=>' '+(SVG_NAMES[key]||key)+'="'+svgEscape(value)+'"').join('');
+  return '<'+element.type+attributes+'>'+svgMarkup(properties.children)+'</'+element.type+'>';
+}
 async function encode(svg:N,width:number,height:number):Promise<Buffer>{
-  // Word exige PNG: rasterizamos o SVG com Sharp (já utilizado pelo Next.js).
-  // renderToStaticMarkup escapa automaticamente qualquer texto do formulário.
-  const markup=renderToStaticMarkup(svg);
+  // Word exige PNG: rasterizamos o SVG com Sharp.
+  // O serializer acima escapa qualquer texto não confiável do formulário.
+  const markup=svgMarkup(svg);
   const bytes=await sharp(Buffer.from(markup,'utf8'),{density:180})
     .resize({width,height})
     .png({compressionLevel:8})
