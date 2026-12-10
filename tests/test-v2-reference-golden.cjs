@@ -1,0 +1,48 @@
+/* Caso de referencia LFE-27AD2D87C0: apenas IDs, tempos e hierarquias, sem PII. */
+const assert=require('node:assert/strict');
+const {calculateLifenergyV2}=require('../.build/editorial-check/services/mathV2/core.js');
+const {buildRegisteredCodingBatch}=require('../.build/editorial-check/services/mathV2/registeredCodingSource.js');
+const fractals=[
+ {code:'v1_p3_f1',appliedPoint:'v1_p3',k:1,n:4,
+  responses:[[1,9726,'v1_p5','v3_p2'],[3,14288,'v1_p1','v3_p2'],[2,11867,'v1_p3','v3_p4']]},
+ {code:'v2_p4_f2',appliedPoint:'v2_p4',k:2,n:5,
+  responses:[[1,13965,'v1_p1','v2_p4'],[2,9334,'v2_p4',null],[3,67276,'v2_p4','v3_p4']]},
+ {code:'v3_p6_f2',appliedPoint:'v3_p6',k:2,n:6,
+  responses:[[2,59956,'v3_p6','v3_p2'],[1,16528,'v3_p2','v3_p1'],[3,14136,'v1_p3','v3_p6']]},
+];
+const input={sourceId:'REFERENCE-NUMERIC-ONLY',timingSource:'measured',fractals:fractals.map(f=>({
+ code:f.code,appliedPoint:f.appliedPoint,k:f.k,n:f.n,
+ responses:f.responses.map(([hierarchy,duration,principal,secondary],i)=>({
+  order:i+1,hierarchy,durationSeconds:duration/1000,principal,secondary
+ }))
+}))};
+const r=calculateLifenergyV2(input);
+const close=(real,expected,key,tolerance=0.00045)=>
+ assert.ok(Math.abs(real-expected)<=tolerance,key+' esperado '+expected+' obtido '+real);
+close(r.aggregates.vortex.consigo.totalPct,.3204,'Consigo');
+close(r.aggregates.vortex.outro.totalPct,.2909,'Outro');
+close(r.aggregates.vortex.todo.totalPct,.3887,'Todo');
+close(r.measuredFraction,.3336,'Energia medida');
+close(r.clarityMean,.6715,'Nitidez');
+close(r.transformationMean,.7777777777777778,'Transformação',1e-9);
+assert.equal(r.referenceSeconds,14.136,'Mediana das 9 respostas');
+assert.equal(r.numericalMethod.synchronySamples,2000,'Amostragem de referencia');
+const rows=fractals.map((f,i)=>({
+ position:i+1,
+ response_1:'Resposta numero um',response_2:'Resposta numero dois',response_3:'Resposta numero tres',
+ justification_1:'Justificativa para um',justification_2:'Justificativa para dois',
+ justification_3:'Justificativa para tres'
+}));
+const codes=fractals.flatMap((f,i)=>f.responses.map((rr,j)=>({
+ fractal_position:i+1,response_order:j+1,principal:rr[2],secondary:rr[3],
+ rationale:'A codificacao de referencia foi registrada e submetida pelo aplicador.',
+ confidence:'alta',status:'submitted',codebook_version:'lifenergy_codebook_v1',
+})));
+const saved=buildRegisteredCodingBatch(rows,codes);
+assert.equal(saved.decisions.length,9,'Todas as classificacoes registradas');
+assert.deepEqual(saved.decisions.map(d=>[d.principal,d.secondary]),
+  codes.map(d=>[d.principal,d.secondary]),'Nenhum codigo foi trocado pela IA');
+assert.equal(buildRegisteredCodingBatch(rows,[]),null,'Sem codificacao registrada, IA pode classificar');
+assert.throws(()=>buildRegisteredCodingBatch(rows,codes.slice(0,8)),/INCOMPLETE/);
+assert.throws(()=>buildRegisteredCodingBatch(rows,[...codes.slice(0,8),{...codes[8],status:'draft'}]),/STATUS/);
+console.log('REFERENCIA NUMERICA V2 OK: 32/29/39, 33% medido, 67% nitidez; 9 codigos registrados preservados.');

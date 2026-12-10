@@ -79,7 +79,7 @@ const data={
     assert.ok(c.png.length>1200,c.id+' PNG vazio');
     assert.equal(c.png.subarray(0,8).toString('hex'),'89504e470d0a1a0a',c.id+' não é PNG');
   }
-  const docx=buildLifenergyV2EditorialDocx(data,rows,result,gate,narrative,charts,'offline-fixture');
+  const docx=buildLifenergyV2EditorialDocx(data,rows,result,gate,narrative,charts,'offline-fixture','automatic');
   assert.equal(docx.subarray(0,4).toString('hex'),'504b0304','arquivo não é um DOCX/ZIP');
   for(const c of charts)assert.ok(docx.includes(Buffer.from('word/media/'+c.id+'.png')),c.id+' ausente');
   const dest=process.env.GITHUB_WORKSPACE?

@@ -114,7 +114,7 @@ function lookupActivity(pointId:string|null):string{
 }
 function documentBody(
  data:LifenergyV1ReportData,rows:readonly AutomaticFractalRow[],r:Calculation,
- gate:CodingGateResult,n:V2EditorialNarrative,charts:V2Chart[],model:string,
+ gate:CodingGateResult,n:V2EditorialNarrative,charts:V2Chart[],model:string,codingOrigin:'registered'|'automatic',
 ):string{
   const parts:string[]=[];
   const add=(...items:string[])=>parts.push(...items);
@@ -124,7 +124,10 @@ function documentBody(
   const points=new Map(CONNECTION_POINTS.map(p=>[p.id,p]));
   add(para('RELATÓRIO LIFENERGY',{style:'Title',center:true}),
       para('Síntese interpretativa dos padrões de relacionamento',{style:'Subtitle',center:true}));
-  add(small('Modelo Matemático Lifenergy V2 · Base de cálculo registrada · Codificação automática em calibração no Sandbox'));
+  const provenance=codingOrigin==='registered'
+    ? 'Codificação registrada na aplicação (submetida; revisão formal pendente)'
+    : 'Codificação automática OpenAI em calibração';
+  add(small('Modelo Matemático Lifenergy V2 · Tempos medidos · '+provenance));
   add(h2('Identificação'),table([
     ['Campo','Dados'],
     ['Nome',data.response.full_name||'—'],
@@ -144,7 +147,7 @@ function documentBody(
     ['Modalidade',data.response.application_type==='aplicacao_assistida'?'Aplicação assistida':'Autoaplicação'],
     ['Tempo de resposta',decimal(durations.reduce((a,b)=>a+b,0),1)+' s; mediana '+decimal(r.referenceSeconds,1)+' s'],
     ['Origem dos tempos','Tempos reais registrados pela plataforma ('+durations.length+' de '+durations.length+')'],
-    ['Codificação','Automática · conferência estrutural aprovada · em calibração']
+    ['Codificação',provenance+' · consistência estrutural verificada']
   ],[2700,6800]));
   add(h2('Fractais aplicados'),table([
     ['Fractal','Vórtice e ponto de conexão','Enunciado'],
@@ -360,7 +363,7 @@ function coreProps():string{
 }
 export function buildLifenergyV2EditorialDocx(data:LifenergyV1ReportData,
   rows:readonly AutomaticFractalRow[],r:Calculation,gate:CodingGateResult,
-  narrative:V2EditorialNarrative,charts:V2Chart[],model:string):Buffer{
+  narrative:V2EditorialNarrative,charts:V2Chart[],model:string,codingOrigin:'registered'|'automatic'):Buffer{
   if(!gate.acceptedForExperiment||gate.decisions.length!==rows.length*3)
     throw new Error('A codificação V2 não passou na validação.');
   if(charts.length!==6||new Set(charts.map(c=>c.id)).size!==6)throw new Error('Seis gráficos V4 são obrigatórios.');
@@ -400,7 +403,7 @@ export function buildLifenergyV2EditorialDocx(data:LifenergyV1ReportData,
     {name:'word/_rels/header1.xml.rels',data:hrels},
     {name:'word/header1.xml',data:headerXml(data,!!logo)},
     {name:'word/footer1.xml',data:footerXml},
-    {name:'word/document.xml',data:docXml(documentBody(data,rows,r,gate,narrative,charts,model))},
+    {name:'word/document.xml',data:docXml(documentBody(data,rows,r,gate,narrative,charts,model,codingOrigin))},
     ...charts.map(c=>({name:'word/media/'+c.id+'.png',data:c.png}))
   ];
   if(logo)entries.push({name:'word/media/company_logo.'+logo.extension,data:logo.buffer});

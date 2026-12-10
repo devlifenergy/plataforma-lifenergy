@@ -10,6 +10,8 @@ import { createAdminClient } from '@/lib/supabaseAdmin';
 import { loadLifenergyV1ReportData } from '@/services/reports/lifenergyV1Data';
 import { classifyFormAutomatically } from '@/services/mathV2/automaticCodingOpenAI';
 import { prepareAutomaticExperimentalV2 } from '@/services/mathV2/automaticCodingEngine';
+import { buildRegisteredCodingBatch } from '@/services/mathV2/registeredCodingSource';
+import type { RegisteredCodingRow } from '@/services/mathV2/registeredCodingSource';
 import { auditMeasuredTiming } from '@/services/mathV2/realTimingAudit';
 import { resolveAppliedFractal, auditFractalMatrix } from '@/services/mathV2/matrixAdapter';
 import type { AutomaticFractalRow } from '@/services/mathV2/automaticCodingEngine';
@@ -115,7 +117,24 @@ export async function POST(request:Request, context:Context){
       return fail('Relatório V2 indisponível: esta aplicação não possui tempos reais íntegros para todas as respostas. O relatório V1 continua disponível.',422);
     }
 
-    const {classification,model}=await classifyFormAutomatically(rows);
+    // Respeita a codificacao ja gravada nesta aplicacao autenticada.
+    // 'submitted' indica codificacao submetida, NAO revisada formalmente.
+    const {data:registered,error:registeredError}=await admin.from('lifenergy_v2_codings')
+      .select('fractal_position,response_order,principal,secondary,rationale,confidence,status,codebook_version')
+      .eq('organization_id',data.organization.id)
+      .eq('journey_response_id',responseId)
+      .order('fractal_position',{ascending:true})
+      .order('response_order',{ascending:true});
+    if(registeredError) throw new Error('REGISTERED_CODING_READ_FAILED');
+    const registeredRows=(registered??[]) as RegisteredCodingRow[];
+    let registeredBatch:ReturnType<typeof buildRegisteredCodingBatch>=null;
+    try { registeredBatch=buildRegisteredCodingBatch(rows,registeredRows); }
+    catch { return fail('Codificacoes registradas incompletas ou inconsistentes. Relatorio nao emitido.',422); }
+    const codingOrigin:'registered'|'automatic'=registeredBatch?'registered':'automatic';
+    const coded=registeredBatch
+      ? {classification:registeredBatch,model:'codificacao_registrada_'+registeredRows[0].status}
+      : await classifyFormAutomatically(rows);
+    const {classification,model}=coded;
     const prepared=prepareAutomaticExperimentalV2(rows,classification,responseId);
     if(prepared.status!=='experimental_calculated_not_validated_for_reports' || !prepared.result){
       // Mantemos o bloqueio; informar apenas código/posição, sem dados pessoais.
@@ -131,7 +150,7 @@ export async function POST(request:Request, context:Context){
     const charts=await renderLifenergyV2Charts(rows,prepared.result,narrative);
     const docx=buildLifenergyV2EditorialDocx(
       data,rows,prepared.result,prepared.automaticGate,narrative,charts,
-      model+' / '+editorialModel);
+      model+' / '+editorialModel,codingOrigin);
     const filename=buildLifenergyV2ReportFileName(data);
     return new Response(docx as unknown as BodyInit,{
       status:200,

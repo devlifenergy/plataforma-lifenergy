@@ -3,7 +3,7 @@
  * Renderizados em PNG pela infraestrutura next/og já presente no Next.js.
  * Todos os traçados e percentuais vêm exclusivamente do cálculo determinístico.
  */
-import sharp from 'sharp';
+import { ImageResponse } from 'next/og';
 import { createElement as h } from 'react';
 import type { calculateLifenergyV2 } from '../mathV2/core';
 import { CONNECTION_POINTS } from '../mathV2/matrix';
@@ -69,16 +69,63 @@ function svgMarkup(node:unknown):string {
     .map(([key,value])=>' '+(SVG_NAMES[key]||key)+'="'+svgEscape(value)+'"').join('');
   return '<'+element.type+attributes+'>'+svgMarkup(properties.children)+'</'+element.type+'>';
 }
+type VectorText={x:number;y:number;content:string;size:number;fill:string;weight:number;anchor:string};
+function diagramParts(node:unknown):{shapes:string;labels:VectorText[]} {
+  const labels:VectorText[]=[];
+  const walk=(item:unknown):string=>{
+    if(item==null||item===false||item===true)return '';
+    if(Array.isArray(item))return item.map(walk).join('');
+    if(typeof item==='string'||typeof item==='number')return svgEscape(item);
+    if(typeof item!=='object')return '';
+    const e=item as {type:unknown;props?:Record<string,unknown>};
+    if(typeof e.type!=='string'||!['svg','rect','circle','line','path','text'].includes(e.type))
+      throw new Error('Elemento SVG desconhecido no gráfico.');
+    const p=e.props||{};
+    if(e.type==='text'){
+      labels.push({
+        x:Number(p.x),y:Number(p.y),content:String(p.children??''),
+        size:Number(p.fontSize||16),fill:String(p.fill||INK),
+        weight:Number(p.fontWeight||400),anchor:String(p.textAnchor||'start')
+      });
+      return '';
+    }
+    const attrs=Object.entries(p).filter(([k,v])=>k!=='children'&&v!==null&&v!==undefined&&v!==false)
+      .map(([k,v])=>' '+(SVG_NAMES[k]||k)+'="'+svgEscape(v)+'"').join('');
+    return '<'+e.type+attrs+'>'+walk(p.children)+'</'+e.type+'>';
+  };
+  return {shapes:walk(node),labels};
+}
 async function encode(svg:N,width:number,height:number):Promise<Buffer>{
-  // Word exige PNG: rasterizamos o SVG com Sharp.
-  // O serializer acima escapa qualquer texto não confiável do formulário.
-  const markup=svgMarkup(svg);
-  const bytes=await sharp(Buffer.from(markup,'utf8'),{density:180})
-    .resize({width,height})
-    .png({compressionLevel:8})
-    .toBuffer();
-  if(bytes.length<1200)throw new Error('Gráfico V2 não renderizado corretamente.');
-  return bytes;
+  // Fonte renderizada como texto HTML pelo Satori; SVG traz apenas formas.
+  // O renderer anterior do Sharp transformava letras em quadrados no DOCX.
+  const {shapes,labels}=diagramParts(svg);
+  const scale=1.8;
+  const W=Math.round(width*scale),H=Math.round(height*scale);
+  const vectorSrc='data:image/svg+xml;base64,'+Buffer.from(shapes,'utf8').toString('base64');
+  const shapesImage=h('img',{
+    src:vectorSrc,alt:'Estrutura vetorial do gráfico',
+    style:{position:'absolute',top:0,left:0,width:W,height:H}
+  });
+  const textLabels=labels.map((l,i)=>{
+    const anchor=l.anchor==='middle'?'center':l.anchor==='end'?'flex-end':'flex-start';
+    const box=l.anchor==='middle'?340:l.anchor==='end'?340:Math.min(680,Math.max(160,width-l.x));
+    const start=l.anchor==='middle'?l.x-box/2:l.anchor==='end'?l.x-box:l.x;
+    return h('div',{key:'txt-'+i,style:{
+      position:'absolute',display:'flex',
+      top:Math.round((l.y-l.size*.82)*scale),left:Math.round(start*scale),
+      width:Math.round(box*scale),height:Math.round(l.size*1.45*scale),
+      justifyContent:anchor,alignItems:'center',
+      fontFamily:'Arial, sans-serif',fontSize:Math.round(l.size*scale),
+      fontWeight:l.weight,color:l.fill,whiteSpace:'nowrap',overflow:'hidden'
+    }},l.content);
+  });
+  const root=h('div',{style:{display:'flex',position:'relative',
+    backgroundColor:'#FFFFFF',width:W,height:H}},shapesImage,...textLabels);
+  const response=new ImageResponse(root,{width:W,height:H});
+  const png=Buffer.from(await response.arrayBuffer());
+  if(png.length<1500||png.subarray(0,8).toString('hex')!=='89504e470d0a1a0a')
+    throw new Error('Gráfico V2 não renderizado corretamente.');
+  return png;
 }
 function slope(rows:readonly AutomaticFractalRow[]):N{
   const w=1100,height=430,a=frame('Ordem espontânea × hierarquia',
