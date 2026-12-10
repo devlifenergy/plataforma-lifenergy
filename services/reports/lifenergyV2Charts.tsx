@@ -40,8 +40,7 @@ const canvas=(w:number,height:number,elements:N[]):N=>
   e('svg',{xmlns:'http://www.w3.org/2000/svg',width:w,height,viewBox:'0 0 '+w+' '+height},
     R(0,0,w,height,'#FFFFFF'),...elements);
 function frame(title:string,subtitle:string,w=1100,height=520):N[]{
-  return [R(0,0,w,68,'#F1F7F7'),R(0,0,8,height,TEAL),T(27,30,title,22,TEAL,700),
-    T(27,54,subtitle,14,GRAY),L(0,68,w,68,BORDER,1)];
+  return [T(27,33,title,23,INK,700),...(subtitle?[T(27,59,subtitle,14,GRAY)]:[])];
 }
 // Serialização de SVG sem react-dom/server: o Next.js proíbe importar esse módulo
 // de rotas App Router durante a compilação Turbopack.
@@ -134,10 +133,9 @@ function slope(rows:readonly AutomaticFractalRow[]):N{
     const panelW=rows.length===1?680:rows.length===2?500:340;
     const gap=18,x=rows.length===1?210:rows.length===2?45+j*520:16+j*362;
     const color=COLORS[['consigo','outro','todo'][j]]||TEAL;
-    a.push(R(x,86,panelW,280,'#F9FBFC',10,{stroke:BORDER,strokeWidth:1}),
-      T(x+18,115,'F'+row.position+' · '+short(row.connection_point,21),18,color,700),
-      T(x+18,142,'Ordem',13,GRAY),T(x+panelW-17,142,'Hierarquia',13,GRAY,500,'end'));
-    const left=x+55,right=x+panelW-54;
+    a.push(T(x+18,115,'Fractal '+row.position+' · '+(pt(row.connection_point??'')?.name||'Ponto'),18,color,700),
+      T(x+18,145,'Ordem de escrita',13,GRAY),T(x+panelW-17,145,'Peso na hierarquia',13,GRAY,500,'end'));
+    const left=x+195,right=x+panelW-55;
     for(let i=1;i<=3;i++){
       const y1=171+(i-1)*82;
       const hierarchy=Number((row as unknown as Record<string,unknown>)['hierarchy_'+i]);
@@ -146,41 +144,54 @@ function slope(rows:readonly AutomaticFractalRow[]):N{
       a.push(L(left,y1,right,y2,color,thick),
         C(left,y1,7,'#FFFFFF',{stroke:color,strokeWidth:3}),
         C(right,y2,hierarchy===3?10:7,color),
-        T(left+10,y1-10,String(i)+'º · '+short((row as unknown as Record<string,unknown>)['response_'+i],18),12,INK),
-        T(right+11,y2+6,String(hierarchy),14,INK,700));
+        T(x+18,y1+5,String(i)+'º · '+short((row as unknown as Record<string,unknown>)['response_'+i],22),13,INK),
+        T(right+11,y2+6,String(hierarchy),15,INK,700));
     }
   });
   a.push(T(28,410,'Esquerda: sequência registrada na aplicação. Direita: 3 = maior importância.',14,GRAY));
   return canvas(w,height,a);
 }
 function circles(r:Calculation):N{
-  const w=1100,height=498,a=frame('Três campos de relação e triângulo 3–6–9',
-    'Núcleo sólido = energia revelada; halo = ressonância projetada.',w,height);
-  const centers=[{x:195,v:'consigo'},{x:552,v:'outro'},{x:908,v:'todo'}],cy=261,RAD=118;
-  const angles:{[key:number]:number}={1:60,2:0,4:-60,5:240,7:180,8:120};
-  const max=Math.max(...r.points.map(p=>p.totalPct));
-  for(const {x,v} of centers){
-    a.push(C(x,cy,RAD,'#FFFFFF',{stroke:COLORS[v],strokeWidth:3}));
-    const triangle=[90,-30,210].map(deg=>({x:x+RAD*.82*Math.cos(deg*Math.PI/180),y:cy-RAD*.82*Math.sin(deg*Math.PI/180)}));
-    a.push(P('M'+triangle[0].x+','+triangle[0].y+' L'+triangle[1].x+','+triangle[1].y+
-      ' L'+triangle[2].x+','+triangle[2].y+' Z','#A7B2BB',1.8,'none',{strokeDasharray:'6 5'}));
-    ['9','3','6'].forEach((id,i)=>a.push(T(triangle[i].x,triangle[i].y-7,id,18,GRAY,700,'middle')));
-    const energy=r.aggregates.vortex[v as 'consigo'|'outro'|'todo'];
-    a.push(T(x,cy-7,fmt(energy.totalPct,0),32,COLORS[v],700,'middle'),T(x,cy+18,vname(v),17,INK,700,'middle'));
+  const w=1100,height=495,a=frame('Distribuição da energia nos três campos de relação',
+    'Núcleo cheio: revelada · halo claro: ressonância projetada · triângulo 3–6–9.',w,height);
+  const panels=[{x:185,v:'consigo',title:'Vórtice 1 · Consigo'},
+    {x:550,v:'outro',title:'Vórtice 2 · com o Outro'},
+    {x:914,v:'todo',title:'Vórtice 3 · com o Todo'}];
+  const cy=270,RAD=102;
+  const degrees:{[key:number]:number}={1:60,2:0,4:-60,5:240,7:180,8:120};
+  const max=Math.max(...r.points.map(p=>p.totalPct),1e-12);
+  panels.forEach((panel,idx)=>{
+    const {x,v,title}=panel;
+    a.push(T(x,111,title,18,COLORS[v],700,'middle'),
+      C(x,cy,RAD,'#FFFFFF',{stroke:COLORS[v],strokeWidth:2.8}));
+    const tri=[90,-30,210].map(deg=>({
+      x:x+RAD*.85*Math.cos(deg*Math.PI/180),
+      y:cy-RAD*.85*Math.sin(deg*Math.PI/180)
+    }));
+    a.push(P('M'+tri[0].x+','+tri[0].y+' L'+tri[1].x+','+tri[1].y+
+      ' L'+tri[2].x+','+tri[2].y+' Z','#ABB0B6',1.5,'none',{strokeDasharray:'6 5'}));
+    ['9','3','6'].forEach((id,i)=>a.push(T(tri[i].x,tri[i].y+7,id,15,GRAY,700,'middle')));
+    a.push(T(x,cy+9,fmt(r.aggregates.vortex[v as 'consigo'|'outro'|'todo'].totalPct,0),34,COLORS[v],700,'middle'));
     const nodes=r.points.filter(p=>p.vortex===v);
-    for(const node of nodes){
-      const angle=angles[node.position]*Math.PI/180;
-      const nx=x+RAD*Math.cos(angle),ny=cy-RAD*Math.sin(angle);
-      const outer=10+18*Math.sqrt(node.totalPct/max);
-      const inner=outer*Math.sqrt(node.measuredPct/(node.totalPct||1));
-      a.push(C(nx,ny,outer,LIGHT[v],{stroke:COLORS[v],strokeWidth:1.8}));
-      if(inner>0.3)a.push(C(nx,ny,inner,COLORS[v]));
-      const shift=node.position===2||node.position===7?0:node.position===1||node.position===8?-26:22;
-      a.push(T(nx+Math.cos(angle)*(outer+12),ny-Math.sin(angle)*(outer+12)+shift,short(node.name,17),11,INK,
-        node.revealed>0?700:400,Math.cos(angle)>0.27?'start':Math.cos(angle)<-0.27?'end':'middle'));
-    }
-  }
-  a.push(T(31,469,'Representação dos 18 pontos na matriz e suas posições; porcentagens calculadas, não físicas.',14,GRAY));
+    nodes.forEach(node=>{
+      const ang=degrees[node.position]*Math.PI/180;
+      const nx=x+RAD*Math.cos(ang),ny=cy-RAD*Math.sin(ang);
+      const outer=12+11*Math.sqrt(Math.max(0,node.totalPct)/max);
+      const inner=outer*Math.sqrt(Math.min(1,node.measuredPct/(node.totalPct||1)));
+      a.push(C(nx,ny,outer,LIGHT[v],{stroke:COLORS[v],strokeWidth:2}));
+      if(inner>1)a.push(C(nx,ny,inner,COLORS[v]));
+      const bold=node.revealed>0?700:400;
+      const label=short(node.name,17);
+      if(node.position===1)a.push(T(x+83,143,label,12,INK,bold,'middle'));
+      if(node.position===8)a.push(T(x-83,143,label,12,INK,bold,'middle'));
+      if(node.position===4)a.push(T(x+86,404,label,12,INK,bold,'middle'));
+      if(node.position===5)a.push(T(x-86,404,label,12,INK,bold,'middle'));
+      if(node.position===2)a.push(T(x+RAD+27,cy-17,label,12,INK,bold,'start'));
+      if(node.position===7)a.push(T(x-RAD-27,cy+21,label,12,INK,bold,'end'));
+    });
+  });
+  a.push(T(28,456,'O percentual no centro de cada círculo indica a energia total concentrada naquele campo; os nomes em negrito são pontos ativados.',13,GRAY),
+    T(28,477,'Triângulo de Tesla: 9 no topo · 3 à direita (HE) · 6 à esquerda (HD).',13,GRAY));
   return canvas(w,height,a);
 }
 function sankey(r:Calculation,rows:readonly AutomaticFractalRow[]):N{
@@ -233,8 +244,14 @@ function sankey(r:Calculation,rows:readonly AutomaticFractalRow[]):N{
   return canvas(w,height,a);
 }
 function bars(r:Calculation):N{
-  const w=1100,height=455,a=frame('Energia revelada × projeção por ressonância',
-    'Trecho escuro: M% nas respostas. Trecho claro: potencial por projeção matemática.',w,height);
+  const w=1100,height=455;
+  const vs=['consigo','outro','todo'] as const;
+  const bestField=[...vs].sort((a,b)=>r.aggregates.vortex[b].totalPct-r.aggregates.vortex[a].totalPct)[0];
+  const bestVertex=['3','6','9'].sort((a,b)=>r.aggregates.vertex[b].measuredPct-r.aggregates.vertex[a].measuredPct)[0];
+  const bestName=bestField==='consigo'?'O Consigo':bestField==='outro'?'O Outro':'O Todo';
+  const vertexName=bestVertex==='3'?'a expansão (3)':bestVertex==='6'?'a convergência (6)':'a integração (9)';
+  const a=frame(bestName+' concentra a energia; '+vertexName+' lidera no revelado',
+    'Trecho escuro: energia medida · trecho claro: ressonância · percentual: energia total.',w,height);
   const groups=[{title:'Campos de relação',x:30,items:['consigo','outro','todo'].map(k=>({
     label:vname(k),m:r.aggregates.vortex[k as 'consigo'|'outro'|'todo'].measuredPct,
     e:r.aggregates.vortex[k as 'consigo'|'outro'|'todo'].totalPct,color:COLORS[k],light:LIGHT[k]}))},
@@ -326,22 +343,19 @@ function waves(r:Calculation):N{
   return canvas(w,height,a);
 }
 function groupsGraphic(n:V2EditorialNarrative):N{
-  const w=1100,height=560,a=frame('Grupos de padrões recorrentes',
-    'Núcleos transversais: conexões explícitas entre respostas, vínculos e significados.',w,height);
+  const w=1100,height=560,a=frame('Três grupos de padrões organizam a leitura',
+    'Cada grupo reúne pontos ativados nas respostas que compartilham o mesmo sentido.',w,height);
   const colors=[TEAL,'#D9A21B','#8E7CC3'],positions=[[27,87],[564,87],[27,315]];
   n.groups.slice(0,3).forEach((g,i)=>{
     const [x,y]=positions[i],col=colors[i],width=507,height=205;
     a.push(R(x,y,width,height,'#FFFFFF',12,{stroke:col,strokeWidth:2}),
       R(x,y,width,45,i===0?'#E4F2F1':i===1?'#FFF5D8':'#F1EBFC',11),
-      T(x+17,y+30,'G'+(i+1)+' · '+short(g.title,35),20,col,700));
+      T(x+17,y+30,'G'+(i+1)+' · '+short(g.title.replace(/^G[1-3]\s*[-–—:.]\s*/i,''),35),20,col,700));
     a.push(...texts(x+17,y+72,g.points.join(' · '),53,2,15,col,23));
     a.push(...texts(x+17,y+117,g.shortText,58,2,14,INK,20));
     a.push(T(x+17,y+167,'Força: '+short(g.force,44),14,TEAL,700),
       T(x+17,y+190,'Atenção: '+short(g.attention,43),14,GRAY,500));
   });
-  a.push(R(564,315,507,205,'#F5FAFA',12,{stroke:BORDER,strokeWidth:2}),
-    T(586,356,'Como ler estes grupos',20,TEAL,700),
-    ...texts(586,392,'Uma mesma resposta pode expressar vínculos, valores e experiências em mais de um campo. Os grupos são hipóteses interpretativas sustentadas nas respostas, não rótulos clínicos.',52,5,16,INK,26));
   return canvas(w,height,a);
 }
 export type V2Chart={id:string;title:string;png:Buffer;width:number;height:number};
