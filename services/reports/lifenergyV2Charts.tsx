@@ -194,7 +194,7 @@ function circles(r:Calculation):N{
     T(28,477,'Triângulo de Tesla: 9 no topo · 3 à direita (HE) · 6 à esquerda (HD).',13,GRAY));
   return canvas(w,height,a);
 }
-function sankey(r:Calculation,rows:readonly AutomaticFractalRow[]):N{
+export function buildLifenergyV2SankeyGraphic(r:Calculation,rows:readonly AutomaticFractalRow[]):N{
   // Sankey por faixas preenchidas. A espessura representa a energia revelada;
   // cada parcela vai da resposta ao ponto e do ponto ao campo.
   const w=1100,height=645;
@@ -237,7 +237,10 @@ function sankey(r:Calculation,rows:readonly AutomaticFractalRow[]):N{
     (422-active.length*12)/energy);
   const fieldY={consigo:146,outro:286,todo:426};
   const pointState=new Map<string,{point:typeof active[number];y:number;next:number;height:number}>();
-  const srcEnd=235,ptStart=444,ptEnd=583,fieldStart=751,fieldEnd=770,projStart=896;
+  // Cada faixa termina exatamente onde começa a etapa seguinte.
+  // Barras: ponto = [444,454], campo = [751,770], projeção inicia em 896.
+  const srcEnd=235,ptStart=444,pointBarWidth=10,ptEnd=ptStart+pointBarWidth;
+  const fieldStart=751,fieldEnd=770,projStart=896;
   a.push(T(225,93,'1 · Medida',20,TEAL,700,'middle'),
     T(469,93,'2 · Pontos de conexão',19,TEAL,700,'middle'),
     T(752,93,'3 · Campo',19,TEAL,700,'middle'),
@@ -260,13 +263,22 @@ function sankey(r:Calculation,rows:readonly AutomaticFractalRow[]):N{
     pointState.set(point.id,{point,y:py,next:py,height:size});
     py+=size+12;
   }
-  const ribbon=(x1:number,y1:number,x2:number,y2:number,thickness:number,color:string,alpha=.42):N=>{
-    const control=(x2-x1)*.48;
-    const d='M'+x1+','+y1+' C'+(x1+control)+','+y1+' '+(x2-control)+','+y2+' '+x2+','+y2+
-      ' L'+x2+','+(y2+thickness)+' C'+(x2-control)+','+(y2+thickness)+' '+
-      (x1+control)+','+(y1+thickness)+' '+x1+','+(y1+thickness)+' Z';
+  const taperedRibbon=(
+    x1:number,y1:number,thickness1:number,
+    x2:number,y2:number,thickness2:number,color:string,alpha=.42
+  ):N=>{
+    if(!(x2>x1) || thickness1<0 || thickness2<0)
+      throw new Error('Geometria Sankey V2 inválida.');
+    const control=(x2-x1)*.47;
+    const d='M'+x1+','+y1+
+      ' C'+(x1+control)+','+y1+' '+(x2-control)+','+y2+' '+x2+','+y2+
+      ' L'+x2+','+(y2+thickness2)+
+      ' C'+(x2-control)+','+(y2+thickness2)+' '+(x1+control)+','+(y1+thickness1)+
+      ' '+x1+','+(y1+thickness1)+' Z';
     return P(d,'none',0,color,{fillOpacity:alpha});
   };
+  const ribbon=(x1:number,y1:number,x2:number,y2:number,thick:number,color:string,alpha=.42):N=>
+    taperedRibbon(x1,y1,thick,x2,y2,thick,color,alpha);
   // 1 → 2: entrada de energia atribuída, por núcleo principal/secundário.
   for(const source of src){
     for(const link of source.links){
@@ -288,6 +300,7 @@ function sankey(r:Calculation,rows:readonly AutomaticFractalRow[]):N{
       a.push(ribbon(ptEnd,state.y,fieldStart,fieldTop+offset,thick,COLORS[field],.32));
       offset+=thick;
     }
+    // O segmento 3→4 terá rigorosamente este mesmo ponto de partida (x,y,espessura).
     a.push(R(fieldStart,fieldTop,fieldEnd-fieldStart,Math.max(2,total*scale),COLORS[field],2));
   }
   for(const source of src){
@@ -296,20 +309,38 @@ function sankey(r:Calculation,rows:readonly AutomaticFractalRow[]):N{
       T(srcEnd-17,source.y+Math.min(18,source.amount*scale/2+5),source.label,12,INK,400,'end'));
   }
   for(const state of pointState.values()){
-    a.push(R(ptStart,state.y,10,Math.max(2,state.height),COLORS[state.point.vortex],1),
+    a.push(R(ptStart,state.y,pointBarWidth,Math.max(2,state.height),COLORS[state.point.vortex],1),
       T(ptStart+16,state.y+Math.min(19,state.height/2+5),
         short(state.point.name,20),14,INK,700));
   }
   for(const field of fields){
     const agg=r.aggregates.vortex[field],y=fieldY[field],color=COLORS[field];
-    // Faixa de energia total projetada e destaque da parte revelada.
-    a.push(ribbon(fieldEnd,y+9,projStart,y+12,Math.max(18,agg.totalPct*165),color,.28));
+    const group=active.filter(p=>p.vortex===field);
+    const revealedAtField=group.reduce((n,p)=>n+p.revealed,0)*scale;
+    const fieldTop=y+12; // MESMO y da barra da etapa 3.
+    const boxY=y-2,boxHeight=74;
+    // O halo se alarga progressivamente na projeção.
+    // A energia medida já alimentou a etapa 3; a projeção não inventa energia.
+    const projectedThickness=Math.max(12,Math.min(64,agg.totalPct*165));
+    const projectedTop=boxY+(boxHeight-projectedThickness)/2;
+    const startThickness=Math.max(2,revealedAtField);
+    // Banda clara inicia EXATAMENTE na borda direita da barra do campo e
+    // alcança a borda esquerda da caixa de projeção, sem interrupção.
+    a.push(taperedRibbon(fieldEnd,fieldTop,startThickness,
+      projStart,projectedTop,projectedThickness,color,.27));
+    // Núcleo mais forte, dentro do mesmo fluxo, indica o peso revelado.
+    const coreStart=Math.max(2,startThickness*.48);
+    const coreEnd=Math.max(2,projectedThickness*
+      Math.min(1,agg.measuredPct/Math.max(agg.totalPct,1e-9))*.65);
+    a.push(taperedRibbon(fieldEnd,fieldTop+(startThickness-coreStart)/2,coreStart,
+      projStart,projectedTop+(projectedThickness-coreEnd)/2,coreEnd,color,.57));
     a.push(T(fieldStart+8,y-12,'Relação '+(field==='consigo'?'consigo':field==='outro'?'com o outro':'com o todo'),
       15,color,700));
-    const boxY=y-2;
-    a.push(R(projStart,boxY,86,74,LIGHT[field],5,{stroke:color,strokeWidth:1.3}),
-      R(projStart+3,boxY+23,80*Math.min(1,agg.measuredPct/Math.max(agg.totalPct,1e-9)),
-        29,color,3),
+    a.push(R(projStart,boxY,86,boxHeight,LIGHT[field],5,
+      {stroke:color,strokeWidth:1.3,fillOpacity:.45}),
+      R(projStart+9,boxY+27,
+        68*Math.min(1,agg.measuredPct/Math.max(agg.totalPct,1e-9)),
+        25,color,3),
       T(projStart+100,boxY+27,fmt(agg.totalPct),24,color,700),
       T(projStart+100,boxY+48,fmt(agg.measuredPct)+' revelado',14,GRAY));
   }
@@ -317,36 +348,45 @@ function sankey(r:Calculation,rows:readonly AutomaticFractalRow[]):N{
     T(26,627,'Núcleo escuro = revelado · halo claro = ressonância. A carta aplicada ilumina o seu próprio ponto.',13,GRAY));
   return canvas(w,height,a);
 }
-function bars(r:Calculation):N{
-  const w=1100,height=455;
+/** Gráfico de barras do item 4. Valores sempre fora das barras.
+ * Os rótulos E/M independem da dimensão do segmento representado. */
+export function buildLifenergyV2BarsGraphic(r:Calculation):N{
+  const w=1100,height=475;
   const vs=['consigo','outro','todo'] as const;
   const bestField=[...vs].sort((a,b)=>r.aggregates.vortex[b].totalPct-r.aggregates.vortex[a].totalPct)[0];
   const bestVertex=['3','6','9'].sort((a,b)=>r.aggregates.vertex[b].measuredPct-r.aggregates.vertex[a].measuredPct)[0];
   const bestName=bestField==='consigo'?'O Consigo':bestField==='outro'?'O Outro':'O Todo';
   const vertexName=bestVertex==='3'?'a expansão (3)':bestVertex==='6'?'a convergência (6)':'a integração (9)';
   const a=frame(bestName+' concentra a energia; '+vertexName+' lidera no revelado',
-    'Trecho escuro: energia medida · trecho claro: ressonância · percentual: energia total.',w,height);
-  const groups=[{title:'Campos de relação',x:30,items:['consigo','outro','todo'].map(k=>({
-    label:vname(k),m:r.aggregates.vortex[k as 'consigo'|'outro'|'todo'].measuredPct,
-    e:r.aggregates.vortex[k as 'consigo'|'outro'|'todo'].totalPct,color:COLORS[k],light:LIGHT[k]}))},
-  {title:'Triângulo de Tesla',x:565,items:['3','6','9'].map(k=>({
-    label:k+' · '+(k==='3'?'Expansão':k==='6'?'Convergência':'Integração'),
-    m:r.aggregates.vertex[k].measuredPct,e:r.aggregates.vertex[k].totalPct,
-    color:TEAL,light:'#C7E0DF'}))}];
+    'E = energia total · M = energia diretamente revelada · números arredondados somente na apresentação.',w,height);
+  const groups=[
+    {title:'Campos de relação',x:30,items:['consigo','outro','todo'].map(k=>({
+      label:vname(k),m:r.aggregates.vortex[k as 'consigo'|'outro'|'todo'].measuredPct,
+      e:r.aggregates.vortex[k as 'consigo'|'outro'|'todo'].totalPct,color:COLORS[k],light:LIGHT[k]}))},
+    {title:'Triângulo de Tesla',x:565,items:['3','6','9'].map(k=>({
+      label:'Vértice '+k+' · '+(k==='3'?'Expansão':k==='6'?'Convergência':'Integração'),
+      m:r.aggregates.vertex[k].measuredPct,e:r.aggregates.vertex[k].totalPct,
+      color:TEAL,light:'#C7E0DF'}))}
+  ];
+  const barW=342;
   for(const group of groups){
-    a.push(T(group.x,116,group.title,20,TEAL,700));
+    a.push(T(group.x,118,group.title,20,TEAL,700));
     for(let i=0;i<group.items.length;i++){
-      const it=group.items[i],y=162+i*85;
-      a.push(T(group.x,y,it.label,16,INK,600));
-      const barW=390,actual=barW*it.m,full=barW*it.e;
-      a.push(R(group.x,y+14,barW,28,'#F2F4F5',7),
-        R(group.x,y+14,full,28,it.light,7),
-        R(group.x,y+14,actual,28,it.color,7),
-        T(group.x+barW+15,y+35,fmt(it.e),16,INK,700));
-      if(actual>47)a.push(T(group.x+7,y+34,fmt(it.m),13,'#FFFFFF',700));
+      const it=group.items[i],top=155+i*95,barY=top+22;
+      const measuredWidth=barW*Math.max(0,Math.min(1,it.m));
+      const totalWidth=barW*Math.max(0,Math.min(1,it.e));
+      a.push(T(group.x,top,it.label,16,INK,700),
+        R(group.x,barY,barW,26,'#F2F4F5',6),
+        R(group.x,barY,totalWidth,26,it.light,6),
+        R(group.x,barY,measuredWidth,26,it.color,measuredWidth>12?5:0));
+      // Nunca esconder M% dentro de um segmento estreito:
+      // E e M ficam permanentemente à direita, nas mesmas posições.
+      const textX=group.x+barW+17;
+      a.push(T(textX,barY+10,'E '+fmt(it.e),16,INK,700),
+        T(textX,barY+33,'M '+fmt(it.m),16,it.color,700));
     }
   }
-  a.push(T(31,429,'E% = energia total, M% = medida diretamente. A diferença representa ressonância.',14,GRAY));
+  a.push(T(30,456,'Toda medida é mostrada: mesmo quando a barra de M é pequena ou zero, seu valor aparece à direita.',14,GRAY));
   return canvas(w,height,a);
 }
 type WaveComponent={point:string;amp:number;f:number;t0:number;base:boolean};
@@ -503,8 +543,8 @@ export async function renderLifenergyV2Charts(rows:readonly AutomaticFractalRow[
   const items:Array<{id:string;title:string;w:number;height:number;image:N}>=[
     {id:'c_slope',title:'Da ordem espontânea à hierarquia',w:1100,height:430,image:slope(rows)},
     {id:'c_circulos',title:'Distribuição pelos campos e pontos de conexão',w:1100,height:498,image:circles(r)},
-    {id:'c_sankey',title:'Fluxo da energia: medida, pontos, campos e projeção',w:1100,height:645,image:sankey(r,rows)},
-    {id:'c_barras',title:'Energia diretamente revelada e ressonância',w:1100,height:455,image:bars(r)},
+    {id:'c_sankey',title:'Fluxo da energia: medida, pontos, campos e projeção',w:1100,height:645,image:buildLifenergyV2SankeyGraphic(r,rows)},
+    {id:'c_barras',title:'Energia diretamente revelada e ressonância',w:1100,height:475,image:buildLifenergyV2BarsGraphic(r)},
     {id:'c_ondas',title:'Frequência e ondas por ponto e por campo',w:1100,height:1170,image:waves(r)},
     {id:'c_grupos',title:'Grupos de padrões',w:1100,height:560,image:groupsGraphic(n,r)},
   ];

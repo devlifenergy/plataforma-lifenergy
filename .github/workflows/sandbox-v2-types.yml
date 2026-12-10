@@ -38,6 +38,10 @@ jobs:
           services/mathV2/registeredCodingSource.ts
       - name: Verify registered coding and reference math
         run: node tests/test-v2-reference-golden.cjs
+      - name: Verify item 4 values are always visible
+        run: node tests/test-v2-bar-labels.cjs
+      - name: Verify continuous Sankey four stages
+        run: node tests/test-v2-sankey-continuity.cjs
       - name: Render six charts and DOCX offline
         run: node tests/test-v2-editorial-render.cjs
       - uses: actions/upload-artifact@v4
