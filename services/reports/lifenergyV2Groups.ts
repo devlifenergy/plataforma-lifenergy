@@ -36,7 +36,7 @@ const plain=(value:unknown):string=>String(value??'')
 export function buildV2GroupFrames(
   rows:readonly AutomaticFractalRow[], calculation:Calculation,
 ):V2GroupFrame[]{
-  const globallyRevealed=new Set(calculation.points
+  const globallyRevealed=new Set<string>(calculation.points
     .filter(p=>p.revealed>1e-10).map(p=>p.name));
   const frames:V2GroupFrame[]=[];
   for(const row of [...rows].sort((a,b)=>a.position-b.position)){
