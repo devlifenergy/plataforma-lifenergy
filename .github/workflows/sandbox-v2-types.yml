@@ -20,3 +20,19 @@ jobs:
         run: npx tsc --noEmit --pretty false
       - name: Editorial contract check
         run: node tests/test-v2-editorial-contract.cjs
+      - name: Compile editorial generator for offline rendering
+        run: >
+          npx tsc --target ES2022 --module commonjs --moduleResolution node
+          --jsx react --esModuleInterop --skipLibCheck --noEmit false
+          --outDir .build/editorial-check --rootDir .
+          services/reports/lifenergyV2Editorial.ts
+          services/reports/lifenergyV2Charts.tsx
+          services/reports/lifenergyV2Narrative.ts
+      - name: Render six charts and DOCX offline
+        run: node tests/test-v2-editorial-render.cjs
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: v2-offline-editorial-proof
+          path: _v2_smoke_artifact.docx
+          retention-days: 2
