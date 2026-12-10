@@ -16,8 +16,8 @@ type Fractal=Calculation['fractals'][number];
 const COLORS:{[key:string]:string}={consigo:'#3A86C8',outro:'#D9A21B',todo:'#8E7CC3'};
 const LIGHT:{[key:string]:string}={consigo:'#C9DDF0',outro:'#F4E4BC',todo:'#DDD7EE'};
 const INK='#1F343A',TEAL='#0F6E6E',GRAY='#64717C',BORDER='#DCE4E7';
-const fmt=(n:number,d=1)=>Number.isFinite(n)?(n*100).toFixed(d).replace('.',',')+'%':'—';
-const num=(n:number,d=1)=>Number.isFinite(n)?n.toFixed(d).replace('.',','):'—';
+const fmt=(n:number,_d=0)=>Number.isFinite(n)?Math.round(n*100)+'%':'—';
+const num=(n:number,_d=0)=>Number.isFinite(n)?String(Math.round(n)):'—';
 const pt=(id:string)=>CONNECTION_POINTS.find(p=>p.id===id);
 const vname=(v:string)=>v==='consigo'?'Consigo':v==='outro'?'Outro':'Todo';
 const short=(v:unknown,max=36)=>{const s=String(v??'').replace(/\s+/g,' ').trim();return s.length>max?s.slice(0,max-1)+'…':s;};
@@ -46,7 +46,7 @@ function frame(title:string,subtitle:string,w=1100,height=520):N[]{
 // de rotas App Router durante a compilação Turbopack.
 const SVG_NAMES: Record<string,string> = {
   viewBox:'viewBox',strokeWidth:'stroke-width',strokeOpacity:'stroke-opacity',
-  strokeDasharray:'stroke-dasharray',textAnchor:'text-anchor',fontFamily:'font-family',
+  strokeDasharray:'stroke-dasharray',fillOpacity:'fill-opacity',textAnchor:'text-anchor',fontFamily:'font-family',
   fontSize:'font-size',fontWeight:'font-weight',
 };
 function svgEscape(value:unknown):string {
@@ -195,52 +195,126 @@ function circles(r:Calculation):N{
   return canvas(w,height,a);
 }
 function sankey(r:Calculation,rows:readonly AutomaticFractalRow[]):N{
-  const w=1100,height=590,a=frame('Como a energia é medida e projetada',
+  // Sankey por faixas preenchidas. A espessura representa a energia revelada;
+  // cada parcela vai da resposta ao ponto e do ponto ao campo.
+  const w=1100,height=645;
+  const a=frame('Como a energia é medida e projetada',
     'Das respostas aos pontos, dos pontos aos campos, do revelado à ressonância.',w,height);
-  const active=r.points.filter(p=>p.revealed>0).sort((x,y)=>y.measuredPct-x.measuredPct);
-  const y0=112,step=Math.min(38,400/Math.max(1,active.length));
-  const groups=['consigo','outro','todo'];
-  a.push(T(29,97,'1 · Medida',16,TEAL,700),T(308,97,'2 · Pontos',16,TEAL,700),
-    T(686,97,'3 · Campo',16,TEAL,700),T(894,97,'4 · Projeção',16,TEAL,700));
-  const nodes=new Map(active.map((p,i)=>[p.id,{x:314,y:y0+i*step+6,p}]));
-  const sources:Array<{name:string;targets:string[];value:number;v:string}>=[];
+  const fields=['consigo','outro','todo'] as const;
+  const active=r.points.filter(p=>p.revealed>1e-10).sort((x,y)=>
+    fields.indexOf(x.vortex)-fields.indexOf(y.vortex) || y.revealed-x.revealed);
+  type Link={id:string;amount:number;sourceIndex:number;sourceTop:number};
+  type Src={label:string;vortex:string;links:Link[];amount:number;y:number};
+  const src:Src[]=[];
   for(const fr of r.fractals){
-    const point=pt(fr.appliedPoint);sources.push({name:'Carta · '+(point?.name||''),targets:[fr.appliedPoint],value:fr.P,v:point?.vortex||'consigo'});
-    const row=rows.find(x=>x.fractal_code===fr.code);
-    for(const rr of fr.responses){const target=[rr.principal,...(rr.secondary?[rr.secondary]:[])];
-      sources.push({name:short(row?(row as unknown as Record<string,unknown>)['response_'+rr.order]:null,18),targets:target,
-        value:rr.effectiveEnergy,v:pt(rr.principal)?.vortex||'consigo'});}
+    const code=fr.code;
+    const row=rows.find(x=>x.fractal_code===code);
+    const basePoint=pt(fr.appliedPoint);
+    src.push({label:'F'+(src.length/4+1)+' · carta ('+(basePoint?.name||'—')+')',
+      vortex:basePoint?.vortex||'consigo',amount:fr.P,y:0,links:[
+        {id:fr.appliedPoint,amount:fr.P,sourceIndex:src.length,sourceTop:0}]});
+    for(const rr of fr.responses){
+      const targetIds=[rr.principal,...(rr.secondary?[rr.secondary]:[])];
+      const fieldVortex=basePoint?.vortex||'consigo';
+      const answer=row?(row as unknown as Record<string,unknown>)['response_'+rr.order]:'Resposta '+rr.order;
+      const index=src.length;
+      src.push({label:'F'+r.fractals.indexOf(fr)+'.R'+rr.order+
+        ' · '+short(answer,23)+' ('+rr.hierarchy+')',
+        vortex:fieldVortex,amount:rr.effectiveEnergy,y:0,
+        links:targetIds.map(id=>({id,amount:rr.effectiveEnergy/targetIds.length,
+          sourceIndex:index,sourceTop:0}))});
+    }
   }
-  const sum=r.totalProjected||1;
-  let sourceY=112;const srcStep=Math.min(39,410/Math.max(1,sources.length));
-  for(const s of sources){
-    const sy=sourceY+10;a.push(T(24,sy+5,short(s.name,24),12,INK));
-    for(const target of s.targets){const dest=nodes.get(target as typeof active[number]['id']);if(!dest)continue;
-      const label=pt(target);const col=COLORS[label?.vortex||s.v];
-      const width=Math.max(2,24*(s.value/s.targets.length)/r.totalRevealed);
-      a.push(P('M236,'+sy+' C272,'+sy+' 272,'+dest.y+' 308,'+dest.y,col,width,'none',{strokeOpacity:.30}));}
-    sourceY+=srcStep;
-  }
-  for(const node of nodes.values()){
-    const color=COLORS[node.p.vortex];
-    a.push(R(309,node.y-8,15,Math.max(5,6+32*node.p.measuredPct/r.measuredFraction),color,2),
-      T(332,node.y+4,short(node.p.name,21),12,INK));
-    const field=groups.indexOf(node.p.vortex);
-    a.push(P('M485,'+node.y+' C572,'+node.y+' 589,'+(170+field*132)+' 679,'+(170+field*132),
-      color,Math.max(2,Math.min(20,node.p.measuredPct*110)),'none',{strokeOpacity:.28}));
-  }
-  groups.forEach((v,i)=>{
-    const y=136+i*132,agg=r.aggregates.vortex[v as 'consigo'|'outro'|'todo'];
-    a.push(R(682,y,152,66,LIGHT[v],9,{stroke:COLORS[v],strokeWidth:2}),
-      T(694,y+26,vname(v),17,INK,700),T(694,y+49,'M '+fmt(agg.measuredPct),16,COLORS[v],700),
-      P('M836,'+(y+35)+' C858,'+(y+35)+' 867,'+(y+35)+' 885,'+(y+35),
-        COLORS[v],Math.max(3,agg.measuredPct*45),'none',{strokeOpacity:.25}),
-      R(892,y,186,66,LIGHT[v],9,{stroke:COLORS[v],strokeWidth:1.5}),
-      R(892,y,186*agg.measuredPct/Math.max(.001,agg.totalPct),66,COLORS[v],0),
-      T(907,y+25,'E '+fmt(agg.totalPct),17,TEAL,700),
-      T(907,y+49,'M '+fmt(agg.measuredPct),15,INK));
+  // Substituir prefixos de fonte por F1, F2, F3 baseados na posição.
+  src.forEach((source,i)=>{
+    const fractal=Math.floor(i/4)+1;
+    if(i%4===0)source.label='F'+fractal+' · carta ('+
+      (pt(r.fractals[fractal-1]?.appliedPoint)?.name||'—')+')';
+    else source.label='F'+fractal+' · '+short(source.label.replace(/^F\d+\.R\d+ · /,''),27);
   });
-  a.push(T(26,563,'Largura das ligações ∝ energia diretamente revelada. A carta aplicada ilumina o seu próprio ponto.',13,GRAY));
+  const energy=Math.max(r.totalRevealed,1e-9);
+  const scale=Math.min(305/energy,(422-src.length*7)/energy,
+    (422-active.length*12)/energy);
+  const fieldY={consigo:146,outro:286,todo:426};
+  const pointState=new Map<string,{point:typeof active[number];y:number;next:number;height:number}>();
+  const srcEnd=235,ptStart=444,ptEnd=583,fieldStart=751,fieldEnd=770,projStart=896;
+  a.push(T(225,93,'1 · Medida',20,TEAL,700,'middle'),
+    T(469,93,'2 · Pontos de conexão',19,TEAL,700,'middle'),
+    T(752,93,'3 · Campo',19,TEAL,700,'middle'),
+    T(953,93,'4 · Projeção',19,TEAL,700,'middle'),
+    T(223,113,'resposta × hierarquia',12,GRAY,400,'middle'),
+    T(470,113,'onde a energia se fixa',12,GRAY,400,'middle'),
+    T(751,113,'energia revelada',12,GRAY,400,'middle'),
+    T(951,113,'ressonância no campo',12,GRAY,400,'middle'));
+  let yy=138;
+  for(const source of src){
+    source.y=yy;
+    const thickness=Math.max(0,source.amount*scale);
+    yy+=thickness+7;
+    let offset=0;
+    for(const link of source.links){link.sourceTop=source.y+offset;offset+=link.amount*scale;}
+  }
+  let py=145;
+  for(const point of active){
+    const size=point.revealed*scale;
+    pointState.set(point.id,{point,y:py,next:py,height:size});
+    py+=size+12;
+  }
+  const ribbon=(x1:number,y1:number,x2:number,y2:number,thickness:number,color:string,alpha=.42):N=>{
+    const control=(x2-x1)*.48;
+    const d='M'+x1+','+y1+' C'+(x1+control)+','+y1+' '+(x2-control)+','+y2+' '+x2+','+y2+
+      ' L'+x2+','+(y2+thickness)+' C'+(x2-control)+','+(y2+thickness)+' '+
+      (x1+control)+','+(y1+thickness)+' '+x1+','+(y1+thickness)+' Z';
+    return P(d,'none',0,color,{fillOpacity:alpha});
+  };
+  // 1 → 2: entrada de energia atribuída, por núcleo principal/secundário.
+  for(const source of src){
+    for(const link of source.links){
+      const state=pointState.get(link.id);if(!state)continue;
+      const depth=link.amount*scale;
+      a.push(ribbon(srcEnd,link.sourceTop,ptStart,state.next,depth,COLORS[state.point.vortex],.38));
+      state.next+=depth;
+    }
+  }
+  // 2 → 3: os pontos de cada campo convergem para a mesma barra.
+  for(const field of fields){
+    const group=active.filter(p=>p.vortex===field);
+    const total=group.reduce((n,p)=>n+p.revealed,0);
+    const fieldTop=fieldY[field]+12;
+    let offset=0;
+    for(const point of group){
+      const state=pointState.get(point.id)!;
+      const thick=point.revealed*scale;
+      a.push(ribbon(ptEnd,state.y,fieldStart,fieldTop+offset,thick,COLORS[field],.32));
+      offset+=thick;
+    }
+    a.push(R(fieldStart,fieldTop,fieldEnd-fieldStart,Math.max(2,total*scale),COLORS[field],2));
+  }
+  for(const source of src){
+    a.push(R(srcEnd-8,source.y,8,Math.max(2,source.amount*scale),
+      COLORS[source.vortex]||TEAL,1),
+      T(srcEnd-17,source.y+Math.min(18,source.amount*scale/2+5),source.label,12,INK,400,'end'));
+  }
+  for(const state of pointState.values()){
+    a.push(R(ptStart,state.y,10,Math.max(2,state.height),COLORS[state.point.vortex],1),
+      T(ptStart+16,state.y+Math.min(19,state.height/2+5),
+        short(state.point.name,20),14,INK,700));
+  }
+  for(const field of fields){
+    const agg=r.aggregates.vortex[field],y=fieldY[field],color=COLORS[field];
+    // Faixa de energia total projetada e destaque da parte revelada.
+    a.push(ribbon(fieldEnd,y+9,projStart,y+12,Math.max(18,agg.totalPct*165),color,.28));
+    a.push(T(fieldStart+8,y-12,'Relação '+(field==='consigo'?'consigo':field==='outro'?'com o outro':'com o todo'),
+      15,color,700));
+    const boxY=y-2;
+    a.push(R(projStart,boxY,86,74,LIGHT[field],5,{stroke:color,strokeWidth:1.3}),
+      R(projStart+3,boxY+23,80*Math.min(1,agg.measuredPct/Math.max(agg.totalPct,1e-9)),
+        29,color,3),
+      T(projStart+100,boxY+27,fmt(agg.totalPct),24,color,700),
+      T(projStart+100,boxY+48,fmt(agg.measuredPct)+' revelado',14,GRAY));
+  }
+  a.push(T(26,606,'Largura das faixas: energia revelada de cada resposta, dividida entre ponto principal e secundário.',13,GRAY),
+    T(26,627,'Núcleo escuro = revelado · halo claro = ressonância. A carta aplicada ilumina o seu próprio ponto.',13,GRAY));
   return canvas(w,height,a);
 }
 function bars(r:Calculation):N{
@@ -295,63 +369,129 @@ function waveData(r:Calculation){
   return {components,tEnd,value};
 }
 function waves(r:Calculation):N{
-  const w=1100,height=790,a=frame('Frequência vibratória: amplitude, ritmo e interferência',
-    'A: distribuição · B: ondas por ponto · C: composição das ondas em cada campo.',w,height);
-  const data=waveData(r),points=r.points.filter(p=>p.measuredPct>0).sort((x,y)=>y.measuredPct-x.measuredPct);
-  const active=points.slice(0,6);
-  a.push(T(30,104,'A  ·  Amplitude e frequência',18,TEAL,700));
-  const plotX=60,plotY=128,plotW=440,plotH=184;
-  a.push(L(plotX,plotY+plotH,plotX+plotW,plotY+plotH,BORDER,2),
-    L(plotX,plotY,plotX,plotY+plotH,BORDER,2));
-  const maxima=Math.max(...points.map(p=>p.measuredPct),.01);
-  const freq=(id:string)=>{
-    const c=data.components.filter(c=>c.point===id&&!c.base);
-    return c.length?c.reduce((a,x)=>a+x.f*x.amp,0)/c.reduce((a,x)=>a+x.amp,0):0;
+  // Três painéis, como na referência: A com grade cartesiana, B ondas isoladas,
+  // C interferências em linhas independentes (sem sobreposição).
+  const w=1100,height=1170;
+  const a=frame('Frequência vibratória: amplitude, frequência e interferência',
+    'Amplitude = energia revelada · frequência = fluência / Fibonacci · ondas calculadas por ponto.',w,height);
+  const data=waveData(r);
+  const pointList=r.points.filter(p=>p.measuredPct>1e-12)
+    .sort((x,y)=>y.measuredPct-x.measuredPct);
+  const maxShown=9;
+  const shown=pointList.slice(0,maxShown);
+  const frequency=(id:string)=>{
+    const components=data.components.filter(c=>c.point===id&&!c.base);
+    const energy=components.reduce((n,c)=>n+c.amp,0);
+    return energy>0?components.reduce((n,c)=>n+c.f*c.amp,0)/energy:0;
   };
-  const maxF=Math.max(.5,...points.map(p=>freq(p.id)));
-  for(const p of points){const fx=plotX+plotW*(freq(p.id)/maxF),fy=plotY+plotH*(1-p.measuredPct/maxima);
-    a.push(C(fx,fy,6+15*Math.sqrt(p.totalPct/.15),LIGHT[p.vortex],
-      {stroke:COLORS[p.vortex],strokeWidth:2.5}),T(fx+11,fy-9,short(p.name,18),12,INK));}
-  a.push(T(60,330,'Frequência calculada a partir do tempo de escrita',13,GRAY));
-  a.push(T(570,104,'B  ·  Ondas dos pontos ativados',18,TEAL,700));
-  active.forEach((p,i)=>{
-    const x0=571,y0=135+i*56,plotWidth=477;
-    a.push(T(x0,y0+9,short(p.name,24),12,COLORS[p.vortex],700),
-      T(x0+300,y0+9,'M '+fmt(p.measuredPct)+' · f '+num(freq(p.id),2),11,GRAY));
-    let d='';const baseY=y0+32;
-    for(let s=0;s<=72;s++){const t=s/72*data.tEnd;
-      const yy=baseY-Math.max(-20,Math.min(20,data.value(p.id,t)*12));
-      d+=(s?' L':'M')+(x0+s/72*plotWidth)+','+yy;}
-    a.push(L(x0,baseY,x0+plotWidth,baseY,'#E7EDEE',1),P(d,COLORS[p.vortex],2.2));
+  const waveOffset=(id:string,t:number)=>{
+    const baseline=data.components.filter(c=>c.point===id&&c.base).reduce((n,c)=>n+c.amp,0);
+    return data.value(id,t)-baseline;
+  };
+  const curve=(values:(t:number)=>number,x:number,y:number,width:number,
+    amplitude:number,steps=160):string=>{
+    let path='';
+    for(let i=0;i<=steps;i++){
+      const t=i/steps*data.tEnd;
+      const offset=Math.max(-amplitude,Math.min(amplitude,values(t)));
+      path+=(i?' L':'M')+(x+width*i/steps)+','+(y-offset);
+    }
+    return path;
+  };
+  // A · Escala em unidades inteiras: f × 100 evita casas decimais.
+  const px=70,py=168,pw=440,ph=334;
+  const measuredMax=Math.max(2,...pointList.map(p=>p.measuredPct*100));
+  const topY=Math.max(8,Math.ceil(measuredMax/2)*2);
+  const maxF=Math.max(100,Math.ceil(Math.max(...pointList.map(p=>frequency(p.id)*100))/20)*20);
+  a.push(T(54,117,'A · Onde cada ponto vibra',21,INK,700),
+    T(70,148,'Amplitude (% da energia revelada)',14,GRAY));
+  for(let i=0;i<=5;i++){
+    const x=px+pw*i/5;
+    a.push(L(x,py,x,py+ph,'#E3E7E9',1.1),
+      T(x,py+ph+22,Math.round(i*maxF/5),12,GRAY,400,'middle'));
+  }
+  for(let i=0;i<=4;i++){
+    const y=py+ph-i*ph/4;
+    a.push(L(px,y,px+pw,y,'#E3E7E9',1.2),
+      T(px-14,y+5,Math.round(i*topY/4),12,GRAY,400,'end'));
+  }
+  a.push(L(px,py,px,py+ph,'#8E989E',2),L(px,py+ph,px+pw,py+ph,'#8E989E',2),
+    T(px+pw/2,py+ph+50,'Índice de frequência (f × 100)',14,GRAY,400,'middle'));
+  // Evitar etiquetas empilhadas: distribuir em faixas sem alterar os pontos.
+  const placed:Array<{x:number;y:number}>=[];
+  for(const p of pointList){
+    const x=px+pw*(frequency(p.id)*100/maxF);
+    const y=py+ph*(1-p.measuredPct*100/topY);
+    const radius=8+12*Math.sqrt(p.measuredPct/Math.max(measuredMax/100,1e-12));
+    a.push(C(x,y,radius,LIGHT[p.vortex],{stroke:COLORS[p.vortex],strokeWidth:2.5}));
+    let lx=Math.max(px+16,Math.min(px+pw-115,x+16)),ly=y-14;
+    for(let n=0;n<10;n++){
+      if(placed.every(c=>Math.abs(c.x-lx)>105||Math.abs(c.y-ly)>19))break;
+      ly=y-14+(n%2===0?1:-1)*Math.ceil(n/2)*19;
+    }
+    ly=Math.max(py+16,Math.min(py+ph-7,ly));
+    placed.push({x:lx,y:ly});
+    if(Math.abs(ly-y)>14)a.push(L(x+radius,y,lx-3,ly-5,'#B5BFC4',1));
+    a.push(T(lx,ly,short(p.name,22),13,INK,700));
+  }
+  a.push(T(605,117,'B · A onda de cada ponto no tempo',21,INK,700),
+    T(605,144,'Ondas individuais · amplitude e índice de frequência inteiros',13,GRAY));
+  const rowGap=48;
+  shown.forEach((p,i)=>{
+    const baseY=185+i*rowGap;
+    const color=COLORS[p.vortex];
+    a.push(T(605,baseY-9,short(p.name,23),14,color,700),
+      T(1074,baseY-9,'A '+fmt(p.measuredPct)+'  ·  f×100 '+Math.round(frequency(p.id)*100),
+        12,GRAY,400,'end'));
+    a.push(L(748,baseY+12,1072,baseY+12,'#E3E7E9',1));
+    const peak=Math.max(1,...Array.from({length:90},(_,j)=>
+      Math.abs(waveOffset(p.id,(j/89)*data.tEnd))));
+    a.push(P(curve(t=>waveOffset(p.id,t)*Math.min(17/peak,18),748,
+      baseY+12,324,18),color,2.6));
   });
-  a.push(T(30,392,'C  ·  Interferência por campo',18,TEAL,700));
-  (['consigo','outro','todo'] as const).forEach((v,i)=>{
-    const y=431+i*107,ids=points.filter(p=>p.vortex===v).map(p=>p.id),x0=35,pw=1010;
-    a.push(T(36,y-4,vname(v)+' · M '+fmt(r.aggregates.vortex[v].measuredPct),16,COLORS[v],700),
-      L(x0,y+49,x0+pw,y+49,'#E7EDEE',1));
-    let sumPath='';
-    for(let s=0;s<=145;s++){const t=s/145*data.tEnd,
-      total=ids.reduce((acc,id)=>acc+data.value(id,t),0),yy=y+49-Math.max(-35,Math.min(35,total*12));
-      sumPath+=(s?' L':'M')+(x0+s/145*pw)+','+yy;}
-    a.push(P(sumPath,COLORS[v],3));
-    for(const id of ids.slice(0,5)){
-      let d='';for(let s=0;s<=100;s++){const t=s/100*data.tEnd,yy=y+49-Math.max(-31,Math.min(31,data.value(id,t)*12));
-        d+=(s?' L':'M')+(x0+s/100*pw)+','+yy;}
-      a.push(P(d,COLORS[v],.9,'none',{strokeOpacity:.19}));}
-  });
-  a.push(T(30,763,'Eixo horizontal: tempo relativo à mediana pessoal; ondas calculadas e não medidas físicas.',13,GRAY));
+  if(pointList.length>maxShown)a.push(T(610,632,
+    'Apresentados '+maxShown+' dos '+pointList.length+
+    ' pontos ativados por maior amplitude; demais constam na tabela de pontos.',12,GRAY));
+  // C · Cada campo ocupa uma faixa própria, com ondulação individual suave e soma forte.
+  a.push(L(30,653,1074,653,BORDER,1.5),
+    T(52,692,'C · Interferência: onda resultante de cada campo',21,INK,700),
+    T(52,716,'A linha forte é a soma; as linhas claras são as ondas de seus pontos.',13,GRAY));
+  const fields=['consigo','outro','todo'] as const;
+  const baselineY=[803,945,1087];
+  for(let i=0;i<fields.length;i++){
+    const field=fields[i],color=COLORS[field],by=baselineY[i];
+    const ids=pointList.filter(p=>p.vortex===field).map(p=>p.id);
+    const total=(t:number)=>ids.reduce((n,id)=>n+waveOffset(id,t),0);
+    const peak=Math.max(1,...Array.from({length:140},(_,j)=>
+      Math.abs(total(j/139*data.tEnd))));
+    const multiplier=Math.min(41/peak,16);
+    const activeNames=ids.map(id=>pt(id)?.name||id).join(' + ');
+    a.push(T(52,by-26,'Relação '+(field==='consigo'?'consigo':field==='outro'?'com o outro':'com o todo'),
+      18,color,700),
+      T(52,by-5,short(activeNames,34),13,GRAY),
+      T(52,by+21,'Energia revelada '+fmt(r.aggregates.vortex[field].measuredPct),13,GRAY),
+      L(354,by,1060,by,'#E0E5E7',1));
+    for(const id of ids){
+      a.push(P(curve(t=>waveOffset(id,t)*multiplier,354,by,706,46),
+        color,1,'none',{strokeOpacity:.23}));
+    }
+    a.push(P(curve(t=>total(t)*multiplier,354,by,706,46),color,3.8));
+  }
+  a.push(T(52,1149,'Eixo temporal: referência interna à mediana da aplicação; ondas matemáticas, não medidas físicas.',13,GRAY));
   return canvas(w,height,a);
 }
-function groupsGraphic(n:V2EditorialNarrative):N{
+function groupsGraphic(n:V2EditorialNarrative,r:Calculation):N{
   const w=1100,height=560,a=frame('Três grupos de padrões organizam a leitura',
     'Cada grupo reúne pontos ativados nas respostas que compartilham o mesmo sentido.',w,height);
   const colors=[TEAL,'#D9A21B','#8E7CC3'],positions=[[27,87],[564,87],[27,315]];
+  const revealedNames=new Set(r.points.filter(p=>p.revealed>1e-10).map(p=>p.name));
   n.groups.slice(0,3).forEach((g,i)=>{
     const [x,y]=positions[i],col=colors[i],width=507,height=205;
     a.push(R(x,y,width,height,'#FFFFFF',12,{stroke:col,strokeWidth:2}),
       R(x,y,width,45,i===0?'#E4F2F1':i===1?'#FFF5D8':'#F1EBFC',11),
       T(x+17,y+30,'G'+(i+1)+' · '+short(g.title.replace(/^G[1-3]\s*[-–—:.]\s*/i,''),35),20,col,700));
-    a.push(...texts(x+17,y+72,g.points.join(' · '),53,2,15,col,23));
+    const relevant=g.points.filter(p=>revealedNames.has(p));
+    a.push(...texts(x+17,y+72,(relevant.length?relevant:g.points).join(' · '),53,2,15,col,23));
     a.push(...texts(x+17,y+117,g.shortText,58,2,14,INK,20));
     a.push(T(x+17,y+167,'Força: '+short(g.force,44),14,TEAL,700),
       T(x+17,y+190,'Atenção: '+short(g.attention,43),14,GRAY,500));
@@ -363,10 +503,10 @@ export async function renderLifenergyV2Charts(rows:readonly AutomaticFractalRow[
   const items:Array<{id:string;title:string;w:number;height:number;image:N}>=[
     {id:'c_slope',title:'Da ordem espontânea à hierarquia',w:1100,height:430,image:slope(rows)},
     {id:'c_circulos',title:'Distribuição pelos campos e pontos de conexão',w:1100,height:498,image:circles(r)},
-    {id:'c_sankey',title:'Fluxo da energia: medida, pontos, campos e projeção',w:1100,height:590,image:sankey(r,rows)},
+    {id:'c_sankey',title:'Fluxo da energia: medida, pontos, campos e projeção',w:1100,height:645,image:sankey(r,rows)},
     {id:'c_barras',title:'Energia diretamente revelada e ressonância',w:1100,height:455,image:bars(r)},
-    {id:'c_ondas',title:'Frequência e ondas por ponto e por campo',w:1100,height:790,image:waves(r)},
-    {id:'c_grupos',title:'Grupos de padrões',w:1100,height:560,image:groupsGraphic(n)},
+    {id:'c_ondas',title:'Frequência e ondas por ponto e por campo',w:1100,height:1170,image:waves(r)},
+    {id:'c_grupos',title:'Grupos de padrões',w:1100,height:560,image:groupsGraphic(n,r)},
   ];
   const out:V2Chart[]=[];
   // Sequencial: protege memória e CPU da função serverless.

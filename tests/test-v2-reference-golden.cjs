@@ -45,16 +45,46 @@ const rows=fractals.map((f,i)=>({
  justification_1:'Justificativa para um',justification_2:'Justificativa para dois',
  justification_3:'Justificativa para tres'
 }));
+rows[0].presented_activity='Que sentimentos você acha que as pessoas sentem por você?';
+rows[0].response_1='Bem sucedido.';
+rows[0].justification_1='Acredito que as pessoas me veem como uma pessoa de sucesso.';
 const codes=fractals.flatMap((f,i)=>f.responses.map((rr,j)=>({
  fractal_position:i+1,response_order:j+1,principal:rr[2],secondary:rr[3],
  rationale:'A codificacao de referencia foi registrada e submetida pelo aplicador.',
  confidence:'alta',status:'submitted',codebook_version:'lifenergy_codebook_v1',
 })));
-const saved=buildRegisteredCodingBatch(rows,codes);
+const sourceCodings=codes.map((d,i)=>i===0?{...d,principal:'v1_p4'}:d);
+const saved=buildRegisteredCodingBatch(rows,sourceCodings);
 assert.equal(saved.decisions.length,9,'Todas as classificacoes registradas');
+assert.equal(sourceCodings[0].principal,'v1_p4','Original Financeiro preservado');
+assert.equal(saved.decisions[0].principal,'v1_p5','Resultado do processamento Profissional');
+assert.equal(saved.decisions[0].secondary,'v3_p2','Social preservado');
+assert.ok(saved.decisions[0].rationale.includes('Calibracao contextual'));
+const financialRows=rows.map(r=>({...r}));
+financialRows[0].justification_1='Ganhei muito dinheiro, com grandes investimentos e patrimônio.';
+const savedFinancial=buildRegisteredCodingBatch(financialRows,sourceCodings);
+assert.equal(savedFinancial.decisions[0].principal,'v1_p4',
+  'Financeiro deve ser mantido quando há evidências de recursos');
+const approvedSource=sourceCodings.map((x,i)=>i===0?{...x,status:'approved'}:x);
+const savedApproved=buildRegisteredCodingBatch(rows,approvedSource);
+assert.equal(savedApproved.decisions[0].principal,'v1_p4',
+  'Não modificar automaticamente registros aprovados por revisor');
 assert.deepEqual(saved.decisions.map(d=>[d.principal,d.secondary]),
   codes.map(d=>[d.principal,d.secondary]),'Nenhum codigo foi trocado pela IA');
+const calculatedFromRegistered=calculateLifenergyV2({
+  ...input,
+  fractals:input.fractals.map((fr,fi)=>({
+    ...fr,
+    responses:fr.responses.map((rr,ri)=>({
+      ...rr,principal:saved.decisions[fi*3+ri].principal,
+      secondary:saved.decisions[fi*3+ri].secondary
+    }))
+  }))
+});
+close(calculatedFromRegistered.aggregates.vortex.consigo.totalPct,.3204,'Consigo apos ajuste');
+close(calculatedFromRegistered.aggregates.vortex.outro.totalPct,.2909,'Outro apos ajuste');
+close(calculatedFromRegistered.aggregates.vortex.todo.totalPct,.3887,'Todo apos ajuste');
 assert.equal(buildRegisteredCodingBatch(rows,[]),null,'Sem codificacao registrada, IA pode classificar');
 assert.throws(()=>buildRegisteredCodingBatch(rows,codes.slice(0,8)),/INCOMPLETE/);
 assert.throws(()=>buildRegisteredCodingBatch(rows,[...codes.slice(0,8),{...codes[8],status:'draft'}]),/STATUS/);
-console.log('REFERENCIA NUMERICA V2 OK: 32/29/39, 33% medido, 67% nitidez; 9 codigos registrados preservados.');
+console.log('REFERENCIA NUMERICA V2 OK: 32/29/39; F1/R1 Financeiro -> Profissional apenas no cálculo; registro preservado.');

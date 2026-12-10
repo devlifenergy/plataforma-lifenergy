@@ -22,8 +22,8 @@ const escapeXml=(value:unknown):string=>String(value??'')
   .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
   .replace(/"/g,'&quot;').replace(/'/g,'&apos;');
 const raw=(v:unknown)=>String(v??'').trim();
-const fmt=(n:number,d=0)=>Number.isFinite(n)?(n*100).toFixed(d).replace('.',',')+'%':'—';
-const decimal=(n:number,d=1)=>Number.isFinite(n)?n.toFixed(d).replace('.',','):'—';
+const fmt=(n:number,_d=0)=>Number.isFinite(n)?Math.round(n*100)+'%':'—';
+const decimal=(n:number,_d=0)=>Number.isFinite(n)?String(Math.round(n)):'—';
 const date=(v:string)=>{const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'/'+m[2]+'/'+m[1]:v||'—';};
 const name=(v:string)=>v==='consigo'?'Relação consigo':v==='outro'?'Relação com o outro':'Relação com o todo';
 const vortexOf=(id:string)=>CONNECTION_POINTS.find(p=>p.id===id)?.vortex||'consigo';
@@ -114,7 +114,7 @@ function lookupActivity(pointId:string|null):string{
 }
 function documentBody(
  data:LifenergyV1ReportData,rows:readonly AutomaticFractalRow[],r:Calculation,
- gate:CodingGateResult,n:V2EditorialNarrative,charts:V2Chart[],model:string,codingOrigin:'registered'|'automatic',
+ gate:CodingGateResult,n:V2EditorialNarrative,charts:V2Chart[],model:string,codingOrigin:'registered'|'registered_adjusted'|'automatic',
 ):string{
   const parts:string[]=[];
   const add=(...items:string[])=>parts.push(...items);
@@ -124,9 +124,11 @@ function documentBody(
   const points=new Map(CONNECTION_POINTS.map(p=>[p.id,p]));
   add(para('RELATÓRIO LIFENERGY',{style:'Title',center:true}),
       para('Síntese interpretativa dos padrões de relacionamento',{style:'Subtitle',center:true}));
-  const provenance=codingOrigin==='registered'
-    ? 'Codificação registrada na aplicação (submetida; revisão formal pendente)'
-    : 'Codificação automática OpenAI em calibração';
+  const provenance=codingOrigin==='registered_adjusted'
+    ? 'Codificação registrada com correção contextual de Profissional; banco preservado e revisão formal pendente'
+    : codingOrigin==='registered'
+      ? 'Codificação registrada na aplicação (submetida; revisão formal pendente)'
+      : 'Codificação automática OpenAI em calibração';
   add(small('Modelo Matemático Lifenergy V2 · Tempos medidos · '+provenance));
   add(h2('Identificação'),table([
     ['Campo','Dados'],
@@ -363,7 +365,7 @@ function coreProps():string{
 }
 export function buildLifenergyV2EditorialDocx(data:LifenergyV1ReportData,
   rows:readonly AutomaticFractalRow[],r:Calculation,gate:CodingGateResult,
-  narrative:V2EditorialNarrative,charts:V2Chart[],model:string,codingOrigin:'registered'|'automatic'):Buffer{
+  narrative:V2EditorialNarrative,charts:V2Chart[],model:string,codingOrigin:'registered'|'registered_adjusted'|'automatic'):Buffer{
   if(!gate.acceptedForExperiment||gate.decisions.length!==rows.length*3)
     throw new Error('A codificação V2 não passou na validação.');
   if(charts.length!==6||new Set(charts.map(c=>c.id)).size!==6)throw new Error('Seis gráficos V4 são obrigatórios.');

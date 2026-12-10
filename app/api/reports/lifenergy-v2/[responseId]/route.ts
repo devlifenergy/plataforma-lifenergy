@@ -130,7 +130,15 @@ export async function POST(request:Request, context:Context){
     let registeredBatch:ReturnType<typeof buildRegisteredCodingBatch>=null;
     try { registeredBatch=buildRegisteredCodingBatch(rows,registeredRows); }
     catch { return fail('Codificacoes registradas incompletas ou inconsistentes. Relatorio nao emitido.',422); }
-    const codingOrigin:'registered'|'automatic'=registeredBatch?'registered':'automatic';
+    const hasCalibrationAdjustment=!!registeredBatch &&
+      registeredBatch.decisions.some(d=>{
+        const original=registeredRows.find(c=>
+          c.fractal_position===d.fractalPosition&&c.response_order===d.responseOrder);
+        return original?.principal!==d.principal || (original?.secondary??null)!==d.secondary;
+      });
+    const codingOrigin:'registered'|'registered_adjusted'|'automatic'=
+      hasCalibrationAdjustment?'registered_adjusted':
+      registeredBatch?'registered':'automatic';
     const coded=registeredBatch
       ? {classification:registeredBatch,model:'codificacao_registrada_'+registeredRows[0].status}
       : await classifyFormAutomatically(rows);
