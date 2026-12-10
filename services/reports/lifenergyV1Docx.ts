@@ -248,7 +248,7 @@ type OrganizationLogoMedia = {
   buffer: Buffer;
 };
 
-function getOrganizationLogoMedia(data: { organization?: { logo_mime_type?: string | null; logo_content_base64?: string | null } }) {
+export function getOrganizationLogoMedia(data: { organization?: { logo_mime_type?: string | null; logo_content_base64?: string | null } }) {
   const mime = cleanXmlText(data.organization?.logo_mime_type).toLowerCase();
   const rawBase64 = cleanXmlText(data.organization?.logo_content_base64).replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "");
 
@@ -513,7 +513,7 @@ function dosDateTime(date = new Date()) {
   return { dosTime, dosDate };
 }
 
-function createZip(entries: Array<{ name: string; data: string | Buffer }>) {
+export function createZip(entries: Array<{ name: string; data: string | Buffer }>) {
   const localParts: Buffer[] = [];
   const centralParts: Buffer[] = [];
   let offset = 0;

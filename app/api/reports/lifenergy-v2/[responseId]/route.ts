@@ -13,11 +13,14 @@ import { prepareAutomaticExperimentalV2 } from '@/services/mathV2/automaticCodin
 import { auditMeasuredTiming } from '@/services/mathV2/realTimingAudit';
 import { resolveAppliedFractal, auditFractalMatrix } from '@/services/mathV2/matrixAdapter';
 import type { AutomaticFractalRow } from '@/services/mathV2/automaticCodingEngine';
-import { buildLifenergyV2Docx, buildLifenergyV2ReportFileName } from '@/services/reports/lifenergyV1Docx';
+import { buildLifenergyV2ReportFileName } from '@/services/reports/lifenergyV1Docx';
+import { generateLifenergyV2Narrative } from '@/services/reports/lifenergyV2Narrative';
+import { renderLifenergyV2Charts } from '@/services/reports/lifenergyV2Charts';
+import { buildLifenergyV2EditorialDocx } from '@/services/reports/lifenergyV2Editorial';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 type Context = { params: Promise<{responseId:string}> };
 const SANDBOX_HOST = 'rlomawofdcfcvoimasgq.supabase.co';
@@ -121,7 +124,14 @@ export async function POST(request:Request, context:Context){
         '. Nenhum relatório foi emitido. O relatório V1 continua disponível.',422);
     }
 
-    const docx=buildLifenergyV2Docx(data,rows,prepared.result,prepared.automaticGate,model);
+    // A IA redige interpretação, nunca calcula ou altera números.
+    // Os seis gráficos e todos os indicadores vêm exclusivamente do motor V2.
+    const {narrative,model:editorialModel}=await generateLifenergyV2Narrative(
+      data,rows,prepared.result,prepared.automaticGate);
+    const charts=await renderLifenergyV2Charts(rows,prepared.result,narrative);
+    const docx=buildLifenergyV2EditorialDocx(
+      data,rows,prepared.result,prepared.automaticGate,narrative,charts,
+      model+' / '+editorialModel);
     const filename=buildLifenergyV2ReportFileName(data);
     return new Response(docx as unknown as BodyInit,{
       status:200,
