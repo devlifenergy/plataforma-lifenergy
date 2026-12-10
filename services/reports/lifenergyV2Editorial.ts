@@ -102,8 +102,8 @@ const fixedIntro=[
 function appliedDescription(row:AutomaticFractalRow,r:Calculation):string{
   const fr=r.fractals.find(f=>f.code===row.fractal_code);
   const p=CONNECTION_POINTS.find(p=>p.id===fr?.appliedPoint);
-  if(!p)return row.fractal_code;
-  const k=Number(row.fractal_code.match(/_f(\d+)$/)?.[1]||'1');
+  if(!p)return row.fractal_code||'Fractal não informado';
+  const k=Number((row.fractal_code||'').match(/_f(\d+)$/)?.[1]||'1');
   const n=LIFENERGY_FRACTAL_MATRIX.flatMap(v=>v.connectionPoints).find(c=>c.id===p.id)?.fractals.length||0;
   return name(p.vortex)+' · '+p.name+' ('+row.fractal_code+' · fractal '+k+' de '+n+')';
 }

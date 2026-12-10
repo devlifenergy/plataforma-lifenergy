@@ -127,7 +127,7 @@ function sankey(r:Calculation,rows:readonly AutomaticFractalRow[]):N{
   let sourceY=112;const srcStep=Math.min(39,410/Math.max(1,sources.length));
   for(const s of sources){
     const sy=sourceY+10;a.push(T(24,sy+5,short(s.name,24),12,INK));
-    for(const target of s.targets){const dest=nodes.get(target);if(!dest)continue;
+    for(const target of s.targets){const dest=nodes.get(target as typeof active[number]['id']);if(!dest)continue;
       const label=pt(target);const col=COLORS[label?.vortex||s.v];
       const width=Math.max(2,24*(s.value/s.targets.length)/r.totalRevealed);
       a.push(P('M236,'+sy+' C272,'+sy+' 272,'+dest.y+' 308,'+dest.y,col,width,'none',{strokeOpacity:.30}));}
