@@ -3,7 +3,8 @@
  * Renderizados em PNG pela infraestrutura next/og já presente no Next.js.
  * Todos os traçados e percentuais vêm exclusivamente do cálculo determinístico.
  */
-import { ImageResponse } from 'next/og';
+import sharp from 'sharp';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement as h } from 'react';
 import type { calculateLifenergyV2 } from '../mathV2/core';
 import { CONNECTION_POINTS } from '../mathV2/matrix';
@@ -44,9 +45,13 @@ function frame(title:string,subtitle:string,w=1100,height=520):N[]{
     T(27,54,subtitle,14,GRAY),L(0,68,w,68,BORDER,1)];
 }
 async function encode(svg:N,width:number,height:number):Promise<Buffer>{
-  const root=h('div',{style:{display:'flex',width:'100%',height:'100%',backgroundColor:'#FFFFFF'}},svg);
-  const response=new ImageResponse(root,{width,height});
-  const bytes=Buffer.from(await response.arrayBuffer());
+  // Word exige PNG: rasterizamos o SVG com Sharp (já utilizado pelo Next.js).
+  // renderToStaticMarkup escapa automaticamente qualquer texto do formulário.
+  const markup=renderToStaticMarkup(svg);
+  const bytes=await sharp(Buffer.from(markup,'utf8'),{density:180})
+    .resize({width,height})
+    .png({compressionLevel:8})
+    .toBuffer();
   if(bytes.length<1200)throw new Error('Gráfico V2 não renderizado corretamente.');
   return bytes;
 }
