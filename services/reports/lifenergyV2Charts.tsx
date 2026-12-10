@@ -154,9 +154,9 @@ function slope(rows:readonly AutomaticFractalRow[]):N{
 function circles(r:Calculation):N{
   const w=1100,height=495,a=frame('Distribuição da energia nos três campos de relação',
     'Núcleo cheio: revelada · halo claro: ressonância projetada · triângulo 3–6–9.',w,height);
-  const panels=[{x:185,v:'consigo',title:'Vórtice 1 · Consigo'},
+  const panels=[{x:205,v:'consigo',title:'Vórtice 1 · Consigo'},
     {x:550,v:'outro',title:'Vórtice 2 · com o Outro'},
-    {x:914,v:'todo',title:'Vórtice 3 · com o Todo'}];
+    {x:875,v:'todo',title:'Vórtice 3 · com o Todo'}];
   const cy=270,RAD=102;
   const degrees:{[key:number]:number}={1:60,2:0,4:-60,5:240,7:180,8:120};
   const max=Math.max(...r.points.map(p=>p.totalPct),1e-12);
