@@ -35,6 +35,7 @@ jobs:
           services/reports/lifenergyV2Editorial.ts
           services/reports/lifenergyV2Charts.tsx
           services/reports/lifenergyV2Narrative.ts
+          services/reports/lifenergyV2Groups.ts
           services/mathV2/registeredCodingSource.ts
       - name: Verify registered coding and reference math
         run: node tests/test-v2-reference-golden.cjs
@@ -42,6 +43,8 @@ jobs:
         run: node tests/test-v2-bar-labels.cjs
       - name: Verify continuous Sankey four stages
         run: node tests/test-v2-sankey-continuity.cjs
+      - name: Verify reference semantics of G1 G2 G3
+        run: node tests/test-v2-groups-reference.cjs
       - name: Render six charts and DOCX offline
         run: node tests/test-v2-editorial-render.cjs
       - uses: actions/upload-artifact@v4

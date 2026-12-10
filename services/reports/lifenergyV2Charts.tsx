@@ -9,6 +9,7 @@ import type { calculateLifenergyV2 } from '../mathV2/core';
 import { CONNECTION_POINTS } from '../mathV2/matrix';
 import type { V2EditorialNarrative } from './lifenergyV2Narrative';
 import type { AutomaticFractalRow } from '../mathV2/automaticCodingEngine';
+import { buildV2GroupFrames, groupDescriptor } from './lifenergyV2Groups';
 
 type Calculation=ReturnType<typeof calculateLifenergyV2>;
 type N=ReturnType<typeof h>;
@@ -520,22 +521,46 @@ function waves(r:Calculation):N{
   a.push(T(52,1149,'Eixo temporal: referência interna à mediana da aplicação; ondas matemáticas, não medidas físicas.',13,GRAY));
   return canvas(w,height,a);
 }
-function groupsGraphic(n:V2EditorialNarrative,r:Calculation):N{
-  const w=1100,height=560,a=frame('Três grupos de padrões organizam a leitura',
-    'Cada grupo reúne pontos ativados nas respostas que compartilham o mesmo sentido.',w,height);
-  const colors=[TEAL,'#D9A21B','#8E7CC3'],positions=[[27,87],[564,87],[27,315]];
-  const revealedNames=new Set<string>(r.points.filter(p=>p.revealed>1e-10).map(p=>p.name));
-  n.groups.slice(0,3).forEach((g,i)=>{
-    const [x,y]=positions[i],col=colors[i],width=507,height=205;
-    a.push(R(x,y,width,height,'#FFFFFF',12,{stroke:col,strokeWidth:2}),
-      R(x,y,width,45,i===0?'#E4F2F1':i===1?'#FFF5D8':'#F1EBFC',11),
-      T(x+17,y+30,'G'+(i+1)+' · '+short(g.title.replace(/^G[1-3]\s*[-–—:.]\s*/i,''),35),20,col,700));
+function groupsGraphic(
+  n:V2EditorialNarrative,
+  r:Calculation,
+  rows:readonly AutomaticFractalRow[],
+):N{
+  // Fidelidade ao padrão editorial aprovado: dois quadros na primeira
+  // linha e um na segunda, com texto integral e hierarquia legível.
+  // Não truncar títulos, forças nem pontos de atenção.
+  const w=1100,height=815;
+  const a=frame('Três grupos de padrões organizam a leitura',
+    'Os grupos G1, G2 e G3 se apoiam nos seus fractais de origem e nos vínculos sustentados nas respostas.',w,height);
+  const colors=[TEAL,'#D9A21B','#8E7CC3'];
+  const positions=[[26,89],[564,89],[26,443]];
+  const revealedNames=new Set<string>(r.points
+    .filter(p=>p.revealed>1e-10).map(p=>p.name));
+  const guide=buildV2GroupFrames(rows,r);
+  for(let i=0;i<Math.min(3,n.groups.length);i++){
+    const g=n.groups[i],col=colors[i];
+    const [x,y]=positions[i],width=510,heightCard=336;
+    const title=g.title.replace(/^G[1-3]\s*[-–—:.]\s*/i,'');
     const relevant=g.points.filter(p=>revealedNames.has(p));
-    a.push(...texts(x+17,y+72,(relevant.length?relevant:g.points).join(' · '),53,2,15,col,23));
-    a.push(...texts(x+17,y+117,g.shortText,58,2,14,INK,20));
-    a.push(T(x+17,y+167,'Força: '+short(g.force,44),14,TEAL,700),
-      T(x+17,y+190,'Atenção: '+short(g.attention,43),14,GRAY,500));
-  });
+    const names=relevant.length?relevant.join(' · '):'Pontos não confirmados';
+    const descriptor=groupDescriptor(i+1,guide);
+    const uniqueVortices=[...new Set(relevant
+      .map(name=>CONNECTION_POINTS.find(p=>p.name===name)?.vortex)
+      .filter((v):v is 'consigo'|'outro'|'todo'=>!!v))];
+    const fallbackDescriptor='Campo'+(uniqueVortices.length===1?'':'s')+': '+
+      (uniqueVortices.map(v=>v==='consigo'?'Consigo':v==='outro'?'Outro':'Todo').join(' + ')||'Não identificado');
+    a.push(
+      R(x,y,width,heightCard,'#FFFFFF',11,{stroke:col,strokeWidth:2.5}),
+      R(x,y,width,69,i===0?'#E6F3F1':i===1?'#FFF5DF':'#F0ECF9',10),
+      T(x+18,y+35,'G'+(i+1),26,col,700),
+      ...texts(x+77,y+31,title,38,2,18,INK,20),
+      ...texts(x+18,y+96,names,61,2,15,col,22),
+      T(x+18,y+151,descriptor||fallbackDescriptor,13,GRAY),
+      ...texts(x+18,y+182,g.shortText,60,3,14,INK,21),
+      ...texts(x+18,y+267,'Força: '+g.force,60,2,14,TEAL,20),
+      ...texts(x+18,y+310,'Atenção: '+g.attention,60,2,13,INK,19)
+    );
+  }
   return canvas(w,height,a);
 }
 export type V2Chart={id:string;title:string;png:Buffer;width:number;height:number};
@@ -546,7 +571,7 @@ export async function renderLifenergyV2Charts(rows:readonly AutomaticFractalRow[
     {id:'c_sankey',title:'Fluxo da energia: medida, pontos, campos e projeção',w:1100,height:645,image:buildLifenergyV2SankeyGraphic(r,rows)},
     {id:'c_barras',title:'Energia diretamente revelada e ressonância',w:1100,height:475,image:buildLifenergyV2BarsGraphic(r)},
     {id:'c_ondas',title:'Frequência e ondas por ponto e por campo',w:1100,height:1170,image:waves(r)},
-    {id:'c_grupos',title:'Grupos de padrões',w:1100,height:560,image:groupsGraphic(n,r)},
+    {id:'c_grupos',title:'Grupos de padrões',w:1100,height:815,image:groupsGraphic(n,r,rows)},
   ];
   const out:V2Chart[]=[];
   // Sequencial: protege memória e CPU da função serverless.
