@@ -70,9 +70,9 @@ const sum = (xs: number[]) => xs.reduce((a,b)=>a+b,0);
 
 /** Sintonia = pico ABSOLUTO da soma das ondas / soma de amplitudes,
  * na janela [início da última resposta, + período da mais lenta].
- * 8192 amostras + pontos finais: método determinístico de quadratura.
+ * 2000 amostras + pontos finais: método do motor de referência JSON V4.
  */
-export function waveSynchrony(waves: Array<{ amplitude: number; frequency: number; start: number }>, samples=8192): number {
+export function waveSynchrony(waves: Array<{ amplitude: number; frequency: number; start: number }>, samples=2000): number {
   const maxStart = Math.max(...waves.map(w=>w.start));
   const minFrequency = Math.min(...waves.map(w=>w.frequency));
   const end = maxStart + 1/minFrequency;
@@ -169,6 +169,6 @@ export function calculateLifenergyV2(input: CalculationInput) {
     transformationMean:sum(calculatedFractals.map(f=>f.transformation))/calculatedFractals.length,
     dominant:{id:dominant.id,name:dominant.name,position:dominant.position},
     aggregates:{vortex,vertex,hemisphere},trail,
-    numericalMethod:{synchronySamples:8192,peak:'max_abs',scope:'um período da onda mais lenta após última resposta'}
+    numericalMethod:{synchronySamples:2000,peak:'max_abs',scope:'um período da onda mais lenta após última resposta'}
   };
 }
