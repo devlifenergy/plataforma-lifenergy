@@ -1,0 +1,22 @@
+name: Build TypeScript - Sandbox V2
+on:
+  push:
+    branches:
+      - feature/multiplos-fractais-prototipo
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: TypeScript validation
+        run: npx tsc --noEmit --pretty false
+      - name: Editorial contract check
+        run: node tests/test-v2-editorial-contract.cjs
