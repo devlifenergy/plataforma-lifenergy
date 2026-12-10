@@ -18,6 +18,13 @@ jobs:
         run: npm ci
       - name: TypeScript validation
         run: npx tsc --noEmit --pretty false
+      - name: Next.js production build (without real credentials)
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://rlomawofdcfcvoimasgq.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-only-not-a-real-key
+          SUPABASE_SERVICE_ROLE_KEY: ci-only-not-a-real-key
+
       - name: Editorial contract check
         run: node tests/test-v2-editorial-contract.cjs
       - name: Compile editorial generator for offline rendering
