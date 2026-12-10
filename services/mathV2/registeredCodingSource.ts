@@ -27,7 +27,7 @@ export function buildRegisteredCodingBatch(
     if(!['submitted','approved','reviewed'].includes(c.status))throw new Error('REGISTERED_CODING_STATUS');
     const source=rows.find(r=>r.position===c.fractal_position)!;
     const i=c.response_order as 1|2|3;
-    const evidence=source['response_'+i].trim().slice(0,300);
+    const evidence=String((source as unknown as Record<string,unknown>)['response_'+i]??'').trim().slice(0,300);
     if(!evidence || typeof c.rationale!=='string'||c.rationale.trim().length<8)
       throw new Error('REGISTERED_CODING_EVIDENCE');
     return {
