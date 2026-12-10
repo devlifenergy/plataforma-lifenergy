@@ -29,6 +29,40 @@ function filenameHeader(fileName:string){
   return `attachment; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
 }
 
+
+// Tradução de ocorrências do validador para diagnóstico seguro.
+// Não expõe respostas, justificativas, IDs pessoais ou a saída bruta da OpenAI.
+const V2_ISSUE_LABELS: Record<string,string> = {
+  UNCERTAIN: 'classificação ambígua',
+  CONFIDENCE_LOW: 'confiança insuficiente',
+  EVIDENCE_NOT_GROUNDED: 'evidência não localizada no formulário',
+  RATIONALE_INVALID: 'fundamentação incompleta',
+  POINT_INVALID: 'ponto de conexão inválido',
+  DECISION_MISSING: 'resposta sem classificação',
+  DECISION_EXTRA: 'classificação fora da aplicação',
+  DECISION_DUPLICATED: 'classificação duplicada',
+  CARDINALITY_INVALID: 'quantidade de classificações incorreta',
+  SCHEMA_INVALID: 'formato da classificação inválido',
+  CATALOG_INVALID: 'matriz de pontos inconsistente',
+  TIMING_INVALID: 'tempos de resposta inválidos',
+  FRACTAL_INVALID: 'fractal não localizado na matriz',
+  SOURCE_ID_MISSING: 'referência da aplicação ausente',
+};
+function safeV2IssueSummary(issues: readonly {code:string;key:string|null}[]): string {
+  const seen = new Set<string>();
+  const lines: string[] = [];
+  for (const issue of issues) {
+    const code = Object.prototype.hasOwnProperty.call(V2_ISSUE_LABELS,issue.code)
+      ? issue.code : 'OTHER';
+    const location = typeof issue.key==='string' && /^[1-3]:[1-3]$/.test(issue.key)
+      ? 'Fractal '+issue.key[0]+', resposta '+issue.key[2] : 'Geral';
+    const entry = location+': '+(V2_ISSUE_LABELS[code]??'verificação de codificação não atendida')+' ['+code+']';
+    if (!seen.has(entry)) {seen.add(entry);lines.push(entry);}
+  }
+  const preview = lines.slice(0,5).join('; ');
+  return preview+(lines.length>5?'; e mais '+(lines.length-5)+' ocorrência(s)':'');
+}
+
 export async function POST(request:Request, context:Context){
   // Proteção contra disparo cross-site com cookies; sem token/UUID como autorização.
   const origin=request.headers.get('origin');
@@ -81,8 +115,10 @@ export async function POST(request:Request, context:Context){
     const {classification,model}=await classifyFormAutomatically(rows);
     const prepared=prepareAutomaticExperimentalV2(rows,classification,responseId);
     if(prepared.status!=='experimental_calculated_not_validated_for_reports' || !prepared.result){
-      // Nenhum cálculo parcial é apresentado como laudo.
-      return fail('A classificação automática identificou ambiguidades ou inconsistências. Nenhum relatório V2 foi emitido; utilize o relatório V1.',422);
+      // Mantemos o bloqueio; informar apenas código/posição, sem dados pessoais.
+      const summary = safeV2IssueSummary(prepared.issues);
+      return fail('A codificação automática V2 não passou na validação: '+summary+
+        '. Nenhum relatório foi emitido. O relatório V1 continua disponível.',422);
     }
 
     const docx=buildLifenergyV2Docx(data,rows,prepared.result,prepared.automaticGate,model);
