@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict');
 const {calculateLifenergyV2}=require('../.build/editorial-check/services/mathV2/core.js');
 const {CONNECTION_POINTS}=require('../.build/editorial-check/services/mathV2/matrix.js');
+const {responseCitedPointNames,baseOnlyPointNames}=require('../.build/editorial-check/services/reports/lifenergyV2Evidence.js');
 const toId=Object.fromEntries(CONNECTION_POINTS.map(p=>[p.name,p.id]));
 const cases=[
  {point:'Financeiro',code:'v1_p4_f1',k:1,n:5,rs:[
@@ -51,6 +52,18 @@ const expected=[
  ['Finitude',.0291391402,0]
 ];
 assert.equal(r.points.length,18);
+assert.deepEqual(responseCitedPointNames(r),[
+ 'Financeiro','Profissional','Físico','Sentimento','Pais','Familiar',
+ 'Processos de vida','Social'
+],'Oito pontos citados pelas respostas A23');
+assert.deepEqual(baseOnlyPointNames(r),['Princípios éticos'],
+ 'Carta aplicada não equivale a citação da resposta');
+assert.deepEqual(r.trail.map(t=>t.pointName),['Parceiros','Intelectual','Institucional']);
+assert.deepEqual(['3','6','9'].map(v=>Math.round(r.aggregates.vertex[v].totalPct*100)),[40,27,33]);
+assert.deepEqual(['3','6','9'].map(v=>Math.round(r.aggregates.vertex[v].measuredPct*100)),[8,9,17]);
+assert.deepEqual(['HE','HD'].map(v=>Math.round(r.aggregates.hemisphere[v].totalPct*100)),[63,37]);
+assert.deepEqual(r.points.filter(p=>p.measuredPct>0).sort((a,b)=>b.totalPct-a.totalPct).slice(0,3).map(p=>p.name),
+ ['Processos de vida','Financeiro','Familiar']);
 for(const [name,e,m] of expected){
  const point=r.points.find(p=>p.name===name);
  assert.ok(point,name+' não encontrado');

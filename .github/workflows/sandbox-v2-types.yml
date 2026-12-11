@@ -47,6 +47,8 @@ jobs:
         run: node tests/test-v2-reference-golden.cjs
       - name: Verify item 4 values are always visible
         run: node tests/test-v2-bar-labels.cjs
+      - name: Verify A23 frequency chart labels do not overlap
+        run: node tests/test-v2-waves-labels.cjs
       - name: Verify continuous Sankey four stages
         run: node tests/test-v2-sankey-continuity.cjs
       - name: Verify reference semantics of G1 G2 G3

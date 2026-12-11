@@ -7,6 +7,7 @@ const fs=require('node:fs');
 const {calculateLifenergyV2}=require('../.build/editorial-check/services/mathV2/core.js');
 const {renderLifenergyV2Charts}=require('../.build/editorial-check/services/reports/lifenergyV2Charts.js');
 const {buildLifenergyV2EditorialDocx}=require('../.build/editorial-check/services/reports/lifenergyV2Editorial.js');
+const {V2_ENTRY_DEVELOPMENT_GOALS}=require('../.build/editorial-check/services/reports/lifenergyV2Competencies.js');
 const example=[
   {code:'v1_p4_f1',appliedPoint:'v1_p4',k:1,n:5,responses:[
     {order:1,hierarchy:3,durationSeconds:16.071,principal:'v1_p4'},
@@ -22,6 +23,9 @@ const example=[
     {order:3,hierarchy:2,durationSeconds:14.059,principal:'v3_p2'}]},
 ];
 const result=calculateLifenergyV2({fractals:example,timingSource:'measured',sourceId:'A23_CONTRACT_SMOKE'});
+assert.equal(V2_ENTRY_DEVELOPMENT_GOALS.v1_p6,'Aprender com rapidez e usar o raciocínio para resolver problemas novos.');
+assert.equal(V2_ENTRY_DEVELOPMENT_GOALS.v2_p6,'Trabalhar em rede e valorizar quem constrói junto.');
+assert.equal(V2_ENTRY_DEVELOPMENT_GOALS.v3_p3,'Compreender a lógica das instituições e contribuir para que melhorem.');
 const answers=[
   ['Investir recursos','Experimentar negócios','Cuidar da família'],
   ['Acolhimento','Cuidado','Dedicação'],

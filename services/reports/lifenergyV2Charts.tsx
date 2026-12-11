@@ -409,7 +409,7 @@ function waveData(r:Calculation){
     sum+(c.base?c.amp:t>=c.t0?c.amp*Math.sin(2*Math.PI*c.f*(t-c.t0)):0),0);
   return {components,tEnd,value};
 }
-function waves(r:Calculation):N{
+export function buildLifenergyV2WavesGraphic(r:Calculation):N{
   // Três painéis, como na referência: A com grade cartesiana, B ondas isoladas,
   // C interferências em linhas independentes (sem sobreposição).
   const w=1100,height=1170;
@@ -458,22 +458,43 @@ function waves(r:Calculation):N{
   }
   a.push(L(px,py,px,py+ph,'#8E989E',2),L(px,py+ph,px+pw,py+ph,'#8E989E',2),
     T(px+pw/2,py+ph+50,'Índice de frequência (f × 100)',14,GRAY,400,'middle'));
-  // Evitar etiquetas empilhadas: distribuir em faixas sem alterar os pontos.
-  const placed:Array<{x:number;y:number}>=[];
+  // Geometria de rótulos baseada em caixas de texto: a posição do dado NÃO muda.
+  // Tenta vizinhança do ponto; em congestão usa faixas livres dentro do painel A.
+  const occupied:Array<{x:number;y:number;width:number}>=[];
+  const xMin=px+8,xMax=px+pw+52,yMin=py+17,yMax=py+ph-9;
+  const fits=(x:number,y:number,width:number)=>x>=xMin&&x+width<=xMax&&
+    y>=yMin&&y<=yMax&&occupied.every(b=>
+      x+width+6<=b.x||b.x+b.width+6<=x||y+5<=b.y-13||b.y+5<=y-13);
   for(const p of pointList){
     const x=px+pw*(frequency(p.id)*100/maxF);
     const y=py+ph*(1-p.measuredPct*100/topY);
     const radius=8+12*Math.sqrt(p.measuredPct/Math.max(measuredMax/100,1e-12));
     a.push(C(x,y,radius,LIGHT[p.vortex],{stroke:COLORS[p.vortex],strokeWidth:2.5}));
-    let lx=Math.max(px+16,Math.min(px+pw-115,x+16)),ly=y-14;
-    for(let n=0;n<10;n++){
-      if(placed.every(c=>Math.abs(c.x-lx)>105||Math.abs(c.y-ly)>19))break;
-      ly=y-14+(n%2===0?1:-1)*Math.ceil(n/2)*19;
+    const label=short(p.name,22),labelWidth=Math.max(42,label.length*7.5+5);
+    const right=x+radius+11,left=x-radius-11-labelWidth;
+    const candidates:Array<[number,number]>=[
+      [right,y-13],[right,y+21],[left,y-13],[left,y+21],
+      [right,y-34],[left,y-34],[right,y+42],[left,y+42],
+      [right,y-55],[left,y+63]
+    ];
+    let chosen=candidates.find(([lx,ly])=>fits(lx,ly,labelWidth));
+    if(!chosen){
+      // Preferir o espaço vertical mais próximo, sem recortes nem sobreposição.
+      const lanes=[xMin,xMin+145,xMin+290];
+      const free:Array<[number,number]>=[];
+      for(const lx of lanes)for(let ly=yMin;ly<=yMax;ly+=21){
+        if(fits(lx,ly,labelWidth))free.push([lx,ly]);
+      }
+      free.sort((aa,bb)=>Math.abs(aa[1]-y)-Math.abs(bb[1]-y)||
+        Math.abs(aa[0]-x)-Math.abs(bb[0]-x));
+      chosen=free[0];
     }
-    ly=Math.max(py+16,Math.min(py+ph-7,ly));
-    placed.push({x:lx,y:ly});
-    if(Math.abs(ly-y)>14)a.push(L(x+radius,y,lx-3,ly-5,'#B5BFC4',1));
-    a.push(T(lx,ly,short(p.name,22),13,INK,700));
+    if(!chosen)throw new Error('Gráfico de frequência: rótulos excedem espaço legível.');
+    const [lx,ly]=chosen;
+    occupied.push({x:lx,y:ly,width:labelWidth});
+    if(Math.abs(lx-(x+radius))>15||Math.abs(ly-y)>18)
+      a.push(L(x+radius,y,lx-3,ly-5,'#B5BFC4',1));
+    a.push(T(lx,ly,label,13,INK,700));
   }
   a.push(T(605,117,'B · A onda de cada ponto no tempo',21,INK,700),
     T(605,144,'Ondas individuais · amplitude e índice de frequência inteiros',13,GRAY));
@@ -569,7 +590,7 @@ export async function renderLifenergyV2Charts(rows:readonly AutomaticFractalRow[
     {id:'c_circulos',title:'Distribuição pelos campos e pontos de conexão',w:1100,height:498,image:circles(r)},
     {id:'c_sankey',title:'Fluxo da energia: medida, pontos, campos e projeção',w:1100,height:645,image:buildLifenergyV2SankeyGraphic(r,rows)},
     {id:'c_barras',title:'Energia diretamente revelada e ressonância',w:1100,height:475,image:buildLifenergyV2BarsGraphic(r)},
-    {id:'c_ondas',title:'Frequência e ondas por ponto e por campo',w:1100,height:1170,image:waves(r)},
+    {id:'c_ondas',title:'Frequência e ondas por ponto e por campo',w:1100,height:1170,image:buildLifenergyV2WavesGraphic(r)},
     {id:'c_grupos',title:'Grupos de padrões',w:1100,height:815,image:groupsGraphic(n,r,rows)},
   ];
   const out:V2Chart[]=[];

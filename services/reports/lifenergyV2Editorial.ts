@@ -10,7 +10,8 @@ import type { calculateLifenergyV2 } from '../mathV2/core';
 import { CONNECTION_POINTS } from '../mathV2/matrix';
 import { LIFENERGY_FRACTAL_MATRIX } from '../fractals/lifenergyFractalMatrix';
 import { LIFENERGY_V2_POINT_RULES } from '../mathV2/codingCodebookV2';
-import { V2_COMPETENCIES } from './lifenergyV2Competencies';
+import { V2_COMPETENCIES, V2_ENTRY_DEVELOPMENT_GOALS } from './lifenergyV2Competencies';
+import { responseCitedPointNames, baseOnlyPointNames } from './lifenergyV2Evidence';
 import type { V2EditorialNarrative } from './lifenergyV2Narrative';
 import type { V2Chart } from './lifenergyV2Charts';
 import { createZip, getOrganizationLogoMedia } from './lifenergyV1Docx';
@@ -190,6 +191,11 @@ function documentBody(
   add(h1('3. Síntese dos padrões'));
   add(para('Cada círculo localiza os seis pontos do campo e representa energia revelada por núcleo sólido e ressonância por halo claro.'),
     chart('c_circulos'));
+  const directlyCited=responseCitedPointNames(r);
+  const baseOnly=baseOnlyPointNames(r);
+  add(para('As respostas ativaram diretamente '+directlyCited.length+' dos 18 pontos de conexão: '+
+    directlyCited.join(', ')+'.'+(baseOnly.length?' A atividade aplicada também fixa energia de base em '+
+    baseOnly.join(', ')+', sem representar uma resposta que tenha citado esse ponto.':'')));
   for(const f of n.fractals)add(rich('Fractal '+f.position+'.',f.interpretation));
   add(para('O fluxo a seguir mostra como a energia das cartas e respostas se distribui pelos pontos, pelos campos e pela ressonância matemática.'),
     chart('c_sankey'),h2('Síntese lógica'),para(n.logicalSynthesis));
@@ -243,7 +249,8 @@ function documentBody(
       const namePoint=t.pointName||'Ponto não identificado';
       const competency=t.pointId?V2_COMPETENCIES[t.pointId]:null;
       return [String(i+1),namePoint+' · '+name(t.vortex),
-        lookupActivity(t.pointId),competency?.competencia_proxima_entrega||'Explorar novos vínculos e repertórios'];
+        lookupActivity(t.pointId),V2_ENTRY_DEVELOPMENT_GOALS[t.pointId||'']||
+          competency?.competencia_proxima_entrega||'Explorar novos vínculos e repertórios'];
     })];
   add(table(trail,[500,1950,4950,2100]),
     para('Na leitura fenomenológica, a trilha não corrige: oferece condições para que o potencial de desenvolvimento encontre novos caminhos. O processo é uma rematrização: reorganizar experiências para que padrões antigos deem lugar a escolhas mais livres.'));
@@ -267,7 +274,8 @@ function documentBody(
   for(const t of r.trail){
     const meta=t.pointId?V2_COMPETENCIES[t.pointId]:null;
     competencies.push(['A desenvolver',meta?.competencia||t.pointName||'—',t.pointName||'—',
-      'Ainda não aparece nas respostas.',meta?.competencia_proxima_entrega||'Explorar a nova atividade.']);
+      'Ainda não aparece nas respostas.',V2_ENTRY_DEVELOPMENT_GOALS[t.pointId||'']||
+        meta?.competencia_proxima_entrega||'Explorar a nova atividade.']);
   }
   add(table(competencies,[1250,2050,1200,2300,2700]),h2('Sugestões de melhoria'));
   n.improvements.forEach((text,i)=>add(rich(String(i+1)+'.',text)));

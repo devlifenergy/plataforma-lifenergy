@@ -91,3 +91,13 @@ export const V2_COMPETENCIES: Record<string,{competencia:string;competencia_hoje
     "competencia_proxima_entrega": "Preparar a continuidade: o que e quem dará seguimento ao que foi construído."
   }
 };
+
+
+// Metas de entrada dos pontos não citados: correspondem à trilha do
+// Relatório A23, versão B com tempos reais, páginas 11 e 12.
+// Não substituem a "próxima entrega" de uma competência já demonstrada.
+export const V2_ENTRY_DEVELOPMENT_GOALS:Record<string,string>={
+  v2_p6:'Trabalhar em rede e valorizar quem constrói junto.',
+  v1_p6:'Aprender com rapidez e usar o raciocínio para resolver problemas novos.',
+  v3_p3:'Compreender a lógica das instituições e contribuir para que melhorem.',
+};
