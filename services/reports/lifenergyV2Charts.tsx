@@ -523,8 +523,8 @@ export function buildLifenergyV2WavesGraphic(r:Calculation):N{
       for(const x of [lxMin,lxMin+145,lxMin+290]){
         for(let y=lyMin;y<=lyMax;y+=20)if(fits(x,y,width))free.push([x,y]);
       }
-      free.sort((a,b)=>Math.abs(a[1]-b.y)-Math.abs(b[1]-b.y)||
-        Math.abs(a[0]-b.x)-Math.abs(b[0]-b.x));
+      free.sort((aa,bb)=>Math.abs(aa[1]-b.y)-Math.abs(bb[1]-b.y)||
+        Math.abs(aa[0]-b.x)-Math.abs(bb[0]-b.x));
       spot=free[0];
     }
     if(!spot)throw new Error('Rótulo sem espaço livre no painel de frequências.');
