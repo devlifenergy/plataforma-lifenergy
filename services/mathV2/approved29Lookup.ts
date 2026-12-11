@@ -54,7 +54,7 @@ export function resolveApproved29Codings(
 ):Approved29Resolution{
   const obs:Observation[]=[...rows].sort((a,b)=>a.position-b.position)
     .flatMap(r=>([1,2,3] as const).map(i=>({
-      position:r.position,order:i,fractal:r.fractal_code,
+      position:r.position,order:i,fractal:String(r.fractal_code??''),
       text:r[`response_${i}`],justification:r[`justification_${i}`],
       hash:approved29Fingerprint(r[`response_${i}`]),
     })));
