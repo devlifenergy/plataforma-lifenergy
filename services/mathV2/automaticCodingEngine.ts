@@ -25,9 +25,10 @@ export function buildObservations(rows: readonly AutomaticFractalRow[]): CodingO
 }
 export function prepareAutomaticExperimentalV2(
   rows:readonly AutomaticFractalRow[], modelOutput:unknown, sourceId:string,
+  approvedKeys:readonly string[] = [],
 ) {
   const timingAudit=auditMeasuredTiming(rows);
-  const gate=validateAutomaticBatch(buildObservations(rows),modelOutput,POINT_IDS);
+  const gate=validateAutomaticBatch(buildObservations(rows),modelOutput,POINT_IDS,approvedKeys);
   const issues=[...gate.issues.map(i=>({...i,source:'classification'}))];
   if(!timingAudit.canAnalyzeMeasuredTiming) issues.push({code:'TIMING_INVALID',key:null,detail:'Dados temporais reais ausentes ou inconsistentes.',source:'timing'});
   if(!auditFractalMatrix().ready) issues.push({code:'CATALOG_INVALID',key:null,detail:'A matriz de 18 pontos/81 fractais não passou na auditoria.',source:'catalog'});

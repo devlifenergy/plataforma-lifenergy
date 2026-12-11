@@ -71,15 +71,17 @@ const PROMPT=[
   'Cada patterns deve ter 1 a 2 frases ligando resposta, justificativa e o ponto principal/secundário.',
   'Cada interpretation deve ter 130-220 palavras, integrando hierarquia, narrativa e núcleos de sentido, sem repetir a tabela.',
   'Cada development deve ter 65-110 palavras, com um exercício aplicável ao fractal e justificativa.',
-  'groups: exatamente três grupos G1-G3. Quando houver três fractais, G1 interpreta F1, G2 interpreta F2 e G3 interpreta F3. Não reorganize arbitrariamente as respostas de um fractal em outro grupo.',
-  'O grupo reúne o NÚCLEO de sentido do fractal, não todos os pontos que foram mencionados. A lista de pontos é seletiva, ainda que outros pontos estejam corretamente codificados.',
-  'Não misture vitalidade e expressão (F1) com lazer e pertencimento entre amigos (F2). Futebol e jogos podem aparecer no segundo grupo como meios de convívio; não reduza pertencimento a atividade física.',
-  'O terceiro grupo deve integrar luto, memória afetiva e apoio da família/comunidade quando esses elementos aparecem nas respostas; não juntar com amizade lúdica.',
-  'Respeite rigorosamente groupFrames: um quadro por fractal com orientação de tema, respostas, justificativas e hierarquias. Se calibrated=true, use exatamente title e points sugeridos e mantenha o mesmo núcleo no texto.',
-  'groups: title conciso; points somente de pontos realmente revelados; shortText, force, attention e analysis coerentes com o mesmo fractal.',
-  'O nome dos pontos e seus papéis principal/secundário são dados de entrada imutáveis para a análise.',
-  'Um padrão de sucesso profissional percebido pelas outras pessoas não deve ser rotulado como Financeiro quando não há referência a dinheiro ou patrimônio.',
-  'O gráfico de grupos deve refletir o código Profissional quando foi este o ponto atribuído à resposta e não deve trocar nomes por similaridade semântica.',
+  'groups: exatamente três grupos G1-G3 identificados por convergência de SIGNIFICADO ENTRE TODOS OS FRACTAIS; G1 não equivale necessariamente a F1.',
+  'Cruze respostas, justificativas, hierarquias e pontos ativados de fractais diferentes para identificar núcleos recorrentes e vínculos.',
+  'Forme grupos interpretativos que possam conter evidências de vários fractais; não divida automaticamente o relatório em três resumos por atividade.',
+  'Diferencie tema psicológico dominante de todos os pontos mencionados e não acrescente um ponto secundário sem evidência explícita.',
+  'Cada grupo deve conter somente pontos ativados nas respostas ou cartas aplicadas, comprovados no conjunto measuredPointNames.',
+  'Na análise, indique quais respostas e justificativas sustentam a leitura transversal, sem tratar hipótese como fato clínico.',
+  'Ao identificar tensões entre cuidado familiar, recursos financeiros, desenvolvimento ou pertencimento, considere as relações ENTRE fractais.',
+  'As informações de groupFrames são fontes de evidência por fractal para cruzamento, NÃO três grupos pré-definidos.',
+  'Não separe as respostas pela ordem de envio ao formular os grupos. A coerência interpretativa prevalece sobre a sequência.',
+  'Quando providedReferenceGroups estiver presente, ele é o agrupamento histórico homologado PARA ESSA aplicação específica; preserve os títulos e pontos indicados.',
+  'Não escreva números com casas decimais; qualquer indicador numérico é inserido pelo motor determinístico no documento.',
   'Utilize os pontos de conexão efetivamente ativados em measuredPointNames; nunca apresente pontos da trilha como se estivessem revelados.',
   'Não escreva números com casas decimais; qualquer indicador numérico é inserido pelo motor determinístico no documento.',
   'shortText com 1 frase, force e attention sintéticos e analysis com 100-170 palavras fundamentadas nas respostas.',
@@ -130,6 +132,7 @@ export async function generateLifenergyV2Narrative(
   rows:readonly AutomaticFractalRow[],
   result:Calculation,
   gate:CodingGateResult,
+  approvedCaseId:string|null = null,
 ):Promise<{narrative:V2EditorialNarrative;model:string}>{
   if(!gate.acceptedForExperiment)throw new Error('Codificação V2 não validada para interpretação.');
   const model=process.env.OPENAI_V2_INTERPRETATION_MODEL||process.env.OPENAI_REPORT_MODEL||process.env.OPENAI_V2_CODING_MODEL;
@@ -152,7 +155,13 @@ export async function generateLifenergyV2Narrative(
     })
   }));
   const groupFrames=buildV2GroupFrames(rows,result);
+  const providedReferenceGroups=approvedCaseId==='A23' ? [
+    {title:'Prosperidade a serviço da família',points:['Financeiro','Familiar','Pais']},
+    {title:'Realização pela experiência',points:['Profissional','Processos de vida']},
+    {title:'Corpo, afeto e conexões',points:['Físico','Sentimento','Social']},
+  ] : null;
   const input=JSON.stringify({
+    providedReferenceGroups,
     fractals:form,
     groupFrames:groupFrames.map(g=>({
       position:g.position,activity:g.activity,fractalPosition:g.position,
@@ -194,5 +203,16 @@ export async function generateLifenergyV2Narrative(
   try{parsed=JSON.parse(extractOutputText(payload));}
   catch{throw new Error('A IA não devolveu interpretação estruturada válida.');}
   if(!validateV2Narrative(parsed,rows.length))throw new Error('A síntese editorial não cumpriu a estrutura V4; relatório não emitido.');
+  if(providedReferenceGroups){
+    for(let i=0;i<3;i++){
+      const actual=parsed.groups[i];
+      const approved=providedReferenceGroups[i];
+      if(actual.title.trim().toLowerCase()!==approved.title.toLowerCase() ||
+        actual.points.length!==approved.points.length ||
+        actual.points.some(p=>!approved.points.includes(p))){
+        throw new Error('Síntese histórica A23 divergiu dos grupos homologados; relatório não emitido.');
+      }
+    }
+  }
   return {narrative:alignV2NarrativeGroups(parsed,groupFrames),model};
 }

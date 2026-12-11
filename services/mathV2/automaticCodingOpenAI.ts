@@ -8,6 +8,7 @@ import { buildV2CodingGuidance } from './codingCodebookV2';
 import { AUTOMATIC_CODING_SCHEMA } from './automaticCodingGate';
 import { canonicalizeAutomaticPointLabels } from './codingPointContract';
 import type { AutomaticFractalRow } from './automaticCodingEngine';
+import type { AutomaticDecision } from './automaticCodingGate';
 
 const SYSTEM = `Você é um módulo EXPERIMENTAL de codificação qualitativa Lifenergy V2.
 Classifique cada uma das 3 respostas por fractal apenas com base no enunciado do fractal, no texto da resposta e na justificativa presentes nos dados. A matriz enviada delimita os únicos 18 pontos possíveis. Aplique as definições e regras de distinção do calibrationGuide; não use apenas palavras-chave, não assuma o ponto do fractal e não atribua secundários por mera menção incidental. Uma resposta pode apontar a qualquer um dos 18 pontos, independentemente do ponto do fractal aplicado. Nos campos principal e secondary, retorne EXCLUSIVAMENTE o identificador técnico id (ex.: v2_p4 para Amigos), nunca o nome do ponto, nem uma lista, nem uma descrição. Para classificação coded, principal deve ser um ID válido, secondary deve ser um ID diferente ou null. Para uncertain, ambos devem ser null.
@@ -51,7 +52,8 @@ function extractOutputText(payload: any): string {
 }
 
 /** Usa a configuração OpenAI já existente; não modifica o provedor V1. */
-export async function classifyFormAutomatically(rows: readonly AutomaticFractalRow[]) {
+export async function classifyFormAutomatically(rows: readonly AutomaticFractalRow[],
+  approvedDecisions: readonly AutomaticDecision[] = []) {
   const apiKey = process.env.OPENAI_API_KEY;
   const model = process.env.OPENAI_V2_CODING_MODEL || process.env.OPENAI_REPORT_MODEL;
   if (!apiKey) throw new Error('OPENAI_API_KEY não configurada no servidor.');
@@ -73,6 +75,13 @@ export async function classifyFormAutomatically(rows: readonly AutomaticFractalR
     calibrationGuide:buildV2CodingGuidance(),
     pointCatalog:CONNECTION_POINTS.map(({id,name,vortex})=>({id,name,vortex})),
     form:fields,
+    // Codificações já aprovadas; o servidor reconcilia e sobrescreve qualquer
+    // divergência. São para orientação da IA, não para delegar sua validade.
+    approvedDecisions:approvedDecisions.map(d=>({
+      fractalPosition:d.fractalPosition,responseOrder:d.responseOrder,
+      principal:d.principal,secondary:d.secondary,
+      reference:'homologado'
+    })),
   });
   const configuredTokens = Number(process.env.OPENAI_V2_CODING_MAX_OUTPUT_TOKENS ?? '4800');
   const maxOutputTokens = Number.isInteger(configuredTokens) && configuredTokens >= 1500 && configuredTokens <= 8192

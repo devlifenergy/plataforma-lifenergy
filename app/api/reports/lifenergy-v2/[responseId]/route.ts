@@ -11,6 +11,7 @@ import { loadLifenergyV1ReportData } from '@/services/reports/lifenergyV1Data';
 import { classifyFormAutomatically } from '@/services/mathV2/automaticCodingOpenAI';
 import { prepareAutomaticExperimentalV2 } from '@/services/mathV2/automaticCodingEngine';
 import { buildRegisteredCodingBatch } from '@/services/mathV2/registeredCodingSource';
+import { resolveApproved29Codings, overlayApproved29 } from '@/services/mathV2/approved29Lookup';
 import type { RegisteredCodingRow } from '@/services/mathV2/registeredCodingSource';
 import { auditMeasuredTiming } from '@/services/mathV2/realTimingAudit';
 import { resolveAppliedFractal, auditFractalMatrix } from '@/services/mathV2/matrixAdapter';
@@ -130,20 +131,52 @@ export async function POST(request:Request, context:Context){
     let registeredBatch:ReturnType<typeof buildRegisteredCodingBatch>=null;
     try { registeredBatch=buildRegisteredCodingBatch(rows,registeredRows); }
     catch { return fail('Codificacoes registradas incompletas ou inconsistentes. Relatorio nao emitido.',422); }
+    // PRIORIDADE CANÔNICA: jornada histórica → fractal+texto aprovado →
+    // codificação registrada → OpenAI apenas para pontos ainda desconhecidos.
+    // Nunca inferir o secundário a partir de semelhança de palavras.
+    const approved=resolveApproved29Codings(rows,String(data.journey.code??''));
+    if(registeredBatch&&approved.matched){
+      for(const fixed of approved.decisions){
+        const stored=registeredRows.find(c=>c.fractal_position===fixed.fractalPosition &&
+          c.response_order===fixed.responseOrder);
+        if(stored && ['approved','reviewed'].includes(stored.status) &&
+          (stored.principal!==fixed.principal||(stored.secondary??null)!==(fixed.secondary??null))){
+          return fail('Conflito entre codificação revisada da aplicação e base histórica. Revisão metodológica necessária.',422);
+        }
+      }
+    }
+    const knownAll=approved.matched===rows.length*3;
+    const coded=registeredBatch
+      ? {classification:overlayApproved29(registeredBatch,approved),model:'codificacao_registrada_com_historico'}
+      : knownAll
+        ? {classification:{schemaVersion:approved.schemaVersion,decisions:approved.decisions},
+            model:'codificacao_historica_aprovada_'+String(approved.caseId||'resposta')}
+        : await classifyFormAutomatically(rows,approved.decisions);
+    const classification=approved.matched
+      ? overlayApproved29(coded.classification,approved)
+      : coded.classification;
+    const model=coded.model;
+    const historicalAdjusted=!!registeredBatch&&approved.decisions.some(d=>{
+      const source=registeredRows.find(c=>
+        c.fractal_position===d.fractalPosition&&c.response_order===d.responseOrder);
+      return !!source&&(source.principal!==d.principal||
+        (source.secondary??null)!==(d.secondary??null));
+    });
     const hasCalibrationAdjustment=!!registeredBatch &&
       registeredBatch.decisions.some(d=>{
         const original=registeredRows.find(c=>
           c.fractal_position===d.fractalPosition&&c.response_order===d.responseOrder);
         return original?.principal!==d.principal || (original?.secondary??null)!==d.secondary;
       });
-    const codingOrigin:'registered'|'registered_adjusted'|'automatic'=
-      hasCalibrationAdjustment?'registered_adjusted':
-      registeredBatch?'registered':'automatic';
-    const coded=registeredBatch
-      ? {classification:registeredBatch,model:'codificacao_registrada_'+registeredRows[0].status}
-      : await classifyFormAutomatically(rows);
-    const {classification,model}=coded;
-    const prepared=prepareAutomaticExperimentalV2(rows,classification,responseId);
+    const codingOrigin:'historical_approved'|'historical_partial'|'registered'|
+      'registered_adjusted'|'automatic'=approved.matched
+        ? (knownAll?'historical_approved':'historical_partial')
+        : hasCalibrationAdjustment?'registered_adjusted':
+          registeredBatch?'registered':'automatic';
+    // Evidência de alteração na origem: se diferiu de registro submetido,
+    // preservar o original e registrar a fonte na etiqueta metodológica.
+    const originDetail=historicalAdjusted?'; codificação histórica sobrepôs registro submetido':'';
+    const prepared=prepareAutomaticExperimentalV2(rows,classification,responseId,approved.keys);
     if(prepared.status!=='experimental_calculated_not_validated_for_reports' || !prepared.result){
       // Mantemos o bloqueio; informar apenas código/posição, sem dados pessoais.
       const summary = safeV2IssueSummary(prepared.issues);
@@ -154,11 +187,11 @@ export async function POST(request:Request, context:Context){
     // A IA redige interpretação, nunca calcula ou altera números.
     // Os seis gráficos e todos os indicadores vêm exclusivamente do motor V2.
     const {narrative,model:editorialModel}=await generateLifenergyV2Narrative(
-      data,rows,prepared.result,prepared.automaticGate);
+      data,rows,prepared.result,prepared.automaticGate,knownAll?approved.caseId:null);
     const charts=await renderLifenergyV2Charts(rows,prepared.result,narrative);
     const docx=buildLifenergyV2EditorialDocx(
       data,rows,prepared.result,prepared.automaticGate,narrative,charts,
-      model+' / '+editorialModel,codingOrigin);
+      model+originDetail+' / '+editorialModel,codingOrigin);
     const filename=buildLifenergyV2ReportFileName(data);
     return new Response(docx as unknown as BodyInit,{
       status:200,

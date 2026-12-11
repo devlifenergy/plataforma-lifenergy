@@ -54,10 +54,12 @@ export function validateAutomaticBatch(
   observations: readonly CodingObservation[],
   modelOutput: unknown,
   allowedPointIds: readonly string[],
+  approvedKeys: readonly string[] = [],
 ): CodingGateResult {
   const issues: CodingGateIssue[] = [];
   const add = (code: string, key: string | null, detail: string) => issues.push({ code, key, detail });
   const ids = new Set(allowedPointIds);
+  const approved = new Set(approvedKeys);
   if (ids.size !== 18) add('CATALOG_INVALID', null, 'São necessários exatamente 18 pontos distintos.');
   if (observations.length < 3 || observations.length > 9 || observations.length % 3 !== 0) {
     add('SOURCE_COUNT_INVALID', null, 'Esperadas três respostas por fractal, em 1 a 3 fractais.');
@@ -115,7 +117,7 @@ export function validateAutomaticBatch(
           d.secondary === d.principal) {
         add('POINT_INVALID', key, 'Pontos fora dos 18 válidos, iguais ou nulos.');
       }
-      if (d.confidence === 'baixa') add('CONFIDENCE_LOW', key, 'Baixa confiança bloqueia cálculo experimental.');
+      if (d.confidence === 'baixa' && !approved.has(key)) add('CONFIDENCE_LOW', key, 'Baixa confiança bloqueia cálculo experimental salvo codificação histórica homologada.');
       if (!validText(d.evidence, 4, 450) || (source && !isGroundedEvidence(d.evidence as string, source))) {
         add('EVIDENCE_NOT_GROUNDED', key, 'Trecho de evidência não encontrado na resposta nem justificativa.');
       }

@@ -114,7 +114,7 @@ function lookupActivity(pointId:string|null):string{
 }
 function documentBody(
  data:LifenergyV1ReportData,rows:readonly AutomaticFractalRow[],r:Calculation,
- gate:CodingGateResult,n:V2EditorialNarrative,charts:V2Chart[],model:string,codingOrigin:'registered'|'registered_adjusted'|'automatic',
+ gate:CodingGateResult,n:V2EditorialNarrative,charts:V2Chart[],model:string,codingOrigin:'historical_approved'|'historical_partial'|'registered'|'registered_adjusted'|'automatic',
 ):string{
   const parts:string[]=[];
   const add=(...items:string[])=>parts.push(...items);
@@ -124,7 +124,11 @@ function documentBody(
   const points=new Map(CONNECTION_POINTS.map(p=>[p.id,p]));
   add(para('RELATÓRIO LIFENERGY',{style:'Title',center:true}),
       para('Síntese interpretativa dos padrões de relacionamento',{style:'Subtitle',center:true}));
-  const provenance=codingOrigin==='registered_adjusted'
+  const provenance=codingOrigin==='historical_approved'
+    ? 'Codificação histórica homologada: correspondência integral com a base aprovada (29 casos); tempos medidos da aplicação'
+    : codingOrigin==='historical_partial'
+    ? 'Codificação híbrida: decisões históricas preservadas; classificação complementar ainda em calibração'
+    : codingOrigin==='registered_adjusted'
     ? 'Codificação registrada com correção contextual de Profissional; banco preservado e revisão formal pendente'
     : codingOrigin==='registered'
       ? 'Codificação registrada na aplicação (submetida; revisão formal pendente)'
@@ -365,7 +369,7 @@ function coreProps():string{
 }
 export function buildLifenergyV2EditorialDocx(data:LifenergyV1ReportData,
   rows:readonly AutomaticFractalRow[],r:Calculation,gate:CodingGateResult,
-  narrative:V2EditorialNarrative,charts:V2Chart[],model:string,codingOrigin:'registered'|'registered_adjusted'|'automatic'):Buffer{
+  narrative:V2EditorialNarrative,charts:V2Chart[],model:string,codingOrigin:'historical_approved'|'historical_partial'|'registered'|'registered_adjusted'|'automatic'):Buffer{
   if(!gate.acceptedForExperiment||gate.decisions.length!==rows.length*3)
     throw new Error('A codificação V2 não passou na validação.');
   if(charts.length!==6||new Set(charts.map(c=>c.id)).size!==6)throw new Error('Seis gráficos V4 são obrigatórios.');

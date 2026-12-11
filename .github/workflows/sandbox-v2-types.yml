@@ -37,6 +37,12 @@ jobs:
           services/reports/lifenergyV2Narrative.ts
           services/reports/lifenergyV2Groups.ts
           services/mathV2/registeredCodingSource.ts
+          services/mathV2/approved29Data.ts
+          services/mathV2/approved29Lookup.ts
+      - name: Verify canonical A23 math against JSON 1.1
+        run: node tests/test-v2-canonical-a23.cjs
+      - name: Verify 29-case approved historical coding
+        run: node tests/test-v2-approved29.cjs
       - name: Verify registered coding and reference math
         run: node tests/test-v2-reference-golden.cjs
       - name: Verify item 4 values are always visible

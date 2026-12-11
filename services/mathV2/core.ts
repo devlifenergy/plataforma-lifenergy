@@ -1,5 +1,5 @@
 /** Motor numérico Lifenergy V2 - execução pura, sem IA e sem acesso ao banco.
- * Fonte: Manual do Modelo Matemático Lifenergy, 03/12/2026, seções 2–5.
+ * Referência canônica: especificação v1.1, motor sim/engine2.js (SHA-256 c1f77317…dc551).
  * A codificação ponto principal/secundário deve chegar APROVADA e registrada.
  * Os tempos são obrigatórios e precisam indicar origem. Nenhum tempo é inventado.
  * A aproximação numérica do pico das ondas deve ser calibrada contra o motor
@@ -82,7 +82,7 @@ export function waveSynchrony(waves: Array<{ amplitude: number; frequency: numbe
   for(let i=0; i<=samples; i++) {
     const t = maxStart + (end-maxStart)*i/samples;
     let current=0;
-    for (const w of waves) if(t>=w.start) current+=w.amplitude * Math.sin(2*Math.PI*w.frequency*(t-w.start));
+    for (const w of waves) current+=w.amplitude * Math.sin(2*Math.PI*w.frequency*(t-w.start));
     peak=Math.max(peak,Math.abs(current));
   }
   return Math.min(1,peak/divisor);
@@ -155,6 +155,15 @@ export function calculateLifenergyV2(input: CalculationInput) {
   const hemisphere=aggregates(p=>[1,2,4].includes(p.position)?'HE':'HD');
   const clarityMean=sum(points.map(p=>p.clarity))/18;
   const dominant=points.reduce((a,b)=>a.revealed>=b.revealed?a:b);
+  const shares=points.map(p=>p.revealed/Math.max(revealedSum,Number.EPSILON));
+  const hhi=sum(shares.map(p=>p*p));
+  const cohesion=Math.max(0,(hhi-1/18)/(1-1/18));
+  const ideal=POINT_IDS.map(id=>PHI**(-D[index(dominant.id)][index(id)]));
+  const dot=sum(points.map((p,i)=>p.revealed*ideal[i]));
+  const normMeasured=Math.sqrt(sum(points.map(p=>p.revealed**2)));
+  const normIdeal=Math.sqrt(sum(ideal.map(x=>x*x)));
+  const harmony=(normMeasured>0&&normIdeal>0)?dot/(normMeasured*normIdeal):0;
+  const synchronyMean=sum(calculatedFractals.map(f=>f.synchrony))/calculatedFractals.length;
   const orderOfVortices: Vortex[] = (['consigo','outro','todo'] as Vortex[]).sort((a,b)=>vortex[a].measuredPct-vortex[b].measuredPct);
   const cycleIndex=TESLA_CYCLE.indexOf(dominant.position as typeof TESLA_CYCLE[number]);
   const trailOrder=Array.from({length:6},(_,i)=>TESLA_CYCLE[(i+cycleIndex+1)%6]);
@@ -163,10 +172,11 @@ export function calculateLifenergyV2(input: CalculationInput) {
     return {vortex:v,pointId:candidate?.id||null,pointName:candidate?.name||null,fractalK: candidate?1:null};
   });
   return {
-    modelVersion:'lifenergy_math_v2_2026_12_03_stage1',sourceId:input.sourceId||null,timingSource:input.timingSource,
+    modelVersion:'lifenergy_math_v2_canonical_1_1',sourceId:input.sourceId||null,timingSource:input.timingSource,
     referenceSeconds,fractals:calculatedFractals,points,
     totalRevealed:revealedSum,totalProjected:projectedSum,measuredFraction:revealedSum/projectedSum,clarityMean,
     transformationMean:sum(calculatedFractals.map(f=>f.transformation))/calculatedFractals.length,
+    synchronyMean,cohesion,harmony,
     dominant:{id:dominant.id,name:dominant.name,position:dominant.position},
     aggregates:{vortex,vertex,hemisphere},trail,
     numericalMethod:{synchronySamples:2000,peak:'max_abs',scope:'um período da onda mais lenta após última resposta'}

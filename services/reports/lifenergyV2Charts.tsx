@@ -9,7 +9,7 @@ import type { calculateLifenergyV2 } from '../mathV2/core';
 import { CONNECTION_POINTS } from '../mathV2/matrix';
 import type { V2EditorialNarrative } from './lifenergyV2Narrative';
 import type { AutomaticFractalRow } from '../mathV2/automaticCodingEngine';
-import { buildV2GroupFrames, groupDescriptor } from './lifenergyV2Groups';
+import { groupDescriptor } from './lifenergyV2Groups';
 
 type Calculation=ReturnType<typeof calculateLifenergyV2>;
 type N=ReturnType<typeof h>;
@@ -531,19 +531,18 @@ function groupsGraphic(
   // Não truncar títulos, forças nem pontos de atenção.
   const w=1100,height=815;
   const a=frame('Três grupos de padrões organizam a leitura',
-    'Os grupos G1, G2 e G3 se apoiam nos seus fractais de origem e nos vínculos sustentados nas respostas.',w,height);
+    'G1, G2 e G3 representam convergências de sentido entre respostas de vários fractais.',w,height);
   const colors=[TEAL,'#D9A21B','#8E7CC3'];
   const positions=[[26,89],[564,89],[26,443]];
   const revealedNames=new Set<string>(r.points
     .filter(p=>p.revealed>1e-10).map(p=>p.name));
-  const guide=buildV2GroupFrames(rows,r);
   for(let i=0;i<Math.min(3,n.groups.length);i++){
     const g=n.groups[i],col=colors[i];
     const [x,y]=positions[i],width=510,heightCard=336;
     const title=g.title.replace(/^G[1-3]\s*[-–—:.]\s*/i,'');
     const relevant=g.points.filter(p=>revealedNames.has(p));
     const names=relevant.length?relevant.join(' · '):'Pontos não confirmados';
-    const descriptor=groupDescriptor(i+1,guide);
+    const descriptor=groupDescriptor(relevant);
     const uniqueVortices=[...new Set(relevant
       .map(name=>CONNECTION_POINTS.find(p=>p.name===name)?.vortex)
       .filter((v):v is 'consigo'|'outro'|'todo'=>!!v))];
