@@ -47,7 +47,7 @@ export function alignV2NarrativeGroups(
   narrative:V2EditorialNarrative,frames:readonly V2GroupFrame[],
 ):V2EditorialNarrative {
   if(narrative.groups.length!==3)throw new Error('A síntese requer três grupos transversais.');
-  const known=new Set(CONNECTION_POINTS.map(p=>p.name));
+  const known=new Set<string>(CONNECTION_POINTS.map(p=>p.name));
   const exposed=new Set(frames.flatMap(f=>f.responses.flatMap(r=>[
     r.principal,...(r.secondary?[r.secondary]:[])
   ])));
