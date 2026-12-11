@@ -503,13 +503,13 @@ export function buildLifenergyV2WavesGraphic(r:Calculation):N{
     const baseY=185+i*rowGap;
     const color=COLORS[p.vortex];
     a.push(T(605,baseY-9,short(p.name,23),14,color,700),
-      T(1074,baseY-9,'A '+fmt(p.measuredPct)+'  ·  f×100 '+Math.round(frequency(p.id)*100),
+      T(1074,baseY+17,'A '+fmt(p.measuredPct)+'  ·  f×100 '+Math.round(frequency(p.id)*100),
         12,GRAY,400,'end'));
-    a.push(L(748,baseY+12,1072,baseY+12,'#E3E7E9',1));
+    a.push(L(748,baseY+12,958,baseY+12,'#E3E7E9',1));
     const peak=Math.max(1,...Array.from({length:90},(_,j)=>
       Math.abs(waveOffset(p.id,(j/89)*data.tEnd))));
     a.push(P(curve(t=>waveOffset(p.id,t)*Math.min(17/peak,18),748,
-      baseY+12,324,18),color,2.6));
+      baseY+12,210,18),color,2.6));
   });
   if(pointList.length>maxShown)a.push(T(610,632,
     'Apresentados '+maxShown+' dos '+pointList.length+

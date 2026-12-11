@@ -45,6 +45,18 @@ for(const [i,l] of bounds.entries()){
 }
 for(const name of ['Relação consigo','Relação com o outro','Relação com o todo'])
  assert.ok(labels.some(l=>l.text===name),'Campo sem onda resultante: '+name);
-assert.equal(labels.filter(l=>/^A \d+%  ·  f×100 \d+$/.test(l.text)).length,9,
- 'Nove valores legíveis no painel B');
+const stats=labels.filter(l=>/^A \d+%  ·  f×100 \d+$/.test(l.text));
+assert.equal(stats.length,9,'Nove valores legíveis no painel B');
+assert.ok(stats.every(l=>l.x===1074),'Números alinhados fora das ondas');
+const wavePaths=[];
+function findPaths(n){
+ if(Array.isArray(n)){n.forEach(findPaths);return;}
+ if(!n||typeof n!=='object')return;
+ if(n.type==='path'&&typeof n.props.d==='string'&&n.props.d.startsWith('M748,'))
+  wavePaths.push(n.props.d);
+ findPaths(n.props?.children);
+}
+findPaths(shape);
+assert.equal(wavePaths.length,9,'Nove ondas individuais presentes no painel B');
+assert.ok(wavePaths.every(d=>/L958,/.test(d)),'As ondas devem terminar antes da coluna numérica');
 console.log('A23 ONDAS: 9 rótulos sem sobreposição, ondas B e três campos C presentes.');
