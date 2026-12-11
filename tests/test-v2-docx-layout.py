@@ -11,6 +11,10 @@ text = "".join(t.text or "" for t in root.iter(W + "t"))
 assert text.index("1. Como ler o relatório") < text.index("Identificação"), "Como ler deve estar na primeira seção"
 assert text.index("Identificação") < text.index("Fractais aplicados"), "Ordem de identificação"
 tables = list(root.iter(W + "tbl"))
+for tbl in tables:
+    for row in tbl.findall(W + "tr"):
+        trp = row.find(W + "trPr")
+        assert trp is not None and trp.find(W + "cantSplit") is not None, "Linha de tabela pode quebrar entre páginas"
 found = set()
 for table in tables:
     row = table.find(W + "tr")

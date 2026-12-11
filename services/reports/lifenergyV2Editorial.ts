@@ -69,8 +69,8 @@ function cell(value:unknown,width:number,header=false,alternate=false):string{
 function table(rows:string[][],widths:number[],head=true):string{
   if(!rows.length)return '';
   const grid=widths.map(w=>'<w:gridCol w:w="'+w+'"/>').join('');
-  const trs=rows.map((row,i)=>'<w:tr>'+
-    (head&&i===0?'<w:trPr><w:tblHeader w:val="true"/></w:trPr>':'')+
+  const trs=rows.map((row,i)=>'<w:tr><w:trPr><w:cantSplit/>'+
+    (head&&i===0?'<w:tblHeader w:val="true"/>':'')+'</w:trPr>'+
     widths.map((width,j)=>cell(row[j]??'—',width,head&&i===0,i%2===0&&i!==0)).join('')+
     '</w:tr>').join('');
   return '<w:tbl><w:tblPr><w:tblW w:w="9500" w:type="dxa"/>'+
