@@ -53,6 +53,8 @@ jobs:
         run: node tests/test-v2-sankey-continuity.cjs
       - name: Verify reference semantics of G1 G2 G3
         run: node tests/test-v2-groups-reference.cjs
+      - name: Verify full text visibility in G1-G3 visual cards
+        run: node tests/test-v2-groups-layout.cjs
       - name: Render six charts and DOCX offline
         run: node tests/test-v2-editorial-render.cjs
       - uses: actions/upload-artifact@v4

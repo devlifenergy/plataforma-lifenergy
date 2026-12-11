@@ -88,7 +88,7 @@ const PROMPT=[
   'Não escreva números com casas decimais; qualquer indicador numérico é inserido pelo motor determinístico no documento.',
   'Utilize os pontos de conexão efetivamente ativados em measuredPointNames; nunca apresente pontos da trilha como se estivessem revelados.',
   'Não escreva números com casas decimais; qualquer indicador numérico é inserido pelo motor determinístico no documento.',
-  'shortText com 1 frase, force e attention sintéticos e analysis com 100-170 palavras fundamentadas nas respostas.',
+  'shortText com até 105 caracteres, force e attention até 85 caracteres cada, sem frases longas: estas três frases serão exibidas integralmente nos cartões G1-G3. analysis com 100-170 palavras fundamentadas nas respostas.',
   'logicalSynthesis: 130-190 palavras; waveReading: 90-130 palavras sobre ritmo como experiência de escrita, sem dizer causalidades.',
   'connections: 110-180 palavras de átomo social, vínculos presentes e ausentes sem interpretar ausência como deficiência.',
   'generations: 100-170 palavras com leitura transgeracional condicional; não afirmar lealdade invisível sem texto suficiente.',

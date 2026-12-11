@@ -542,7 +542,7 @@ export function buildLifenergyV2WavesGraphic(r:Calculation):N{
   a.push(T(52,1149,'Eixo temporal: referência interna à mediana da aplicação; ondas matemáticas, não medidas físicas.',13,GRAY));
   return canvas(w,height,a);
 }
-function groupsGraphic(
+export function buildLifenergyV2GroupsGraphic(
   n:V2EditorialNarrative,
   r:Calculation,
   rows:readonly AutomaticFractalRow[],
@@ -559,7 +559,7 @@ function groupsGraphic(
     .filter(p=>p.revealed>1e-10).map(p=>p.name));
   for(let i=0;i<Math.min(3,n.groups.length);i++){
     const g=n.groups[i],col=colors[i];
-    const [x,y]=positions[i],width=510,heightCard=336;
+    const [x,y]=positions[i],width=510,heightCard=344;
     const title=g.title.replace(/^G[1-3]\s*[-–—:.]\s*/i,'');
     const relevant=g.points.filter(p=>revealedNames.has(p));
     const names=relevant.length?relevant.join(' · '):'Pontos não confirmados';
@@ -576,9 +576,9 @@ function groupsGraphic(
       ...texts(x+77,y+31,title,38,2,18,INK,20),
       ...texts(x+18,y+96,names,61,2,15,col,22),
       T(x+18,y+151,descriptor||fallbackDescriptor,13,GRAY),
-      ...texts(x+18,y+182,g.shortText,60,3,14,INK,21),
-      ...texts(x+18,y+267,'Força: '+g.force,60,2,14,TEAL,20),
-      ...texts(x+18,y+310,'Atenção: '+g.attention,60,2,13,INK,19)
+      ...texts(x+18,y+176,g.shortText,54,4,15,INK,17),
+      ...texts(x+18,y+246,'Força: '+g.force,54,3,14,TEAL,17),
+      ...texts(x+18,y+298,'Atenção: '+g.attention,54,3,14,INK,17)
     );
   }
   return canvas(w,height,a);
@@ -591,7 +591,7 @@ export async function renderLifenergyV2Charts(rows:readonly AutomaticFractalRow[
     {id:'c_sankey',title:'Fluxo da energia: medida, pontos, campos e projeção',w:1100,height:645,image:buildLifenergyV2SankeyGraphic(r,rows)},
     {id:'c_barras',title:'Energia diretamente revelada e ressonância',w:1100,height:475,image:buildLifenergyV2BarsGraphic(r)},
     {id:'c_ondas',title:'Frequência e ondas por ponto e por campo',w:1100,height:1170,image:buildLifenergyV2WavesGraphic(r)},
-    {id:'c_grupos',title:'Grupos de padrões',w:1100,height:815,image:groupsGraphic(n,r,rows)},
+    {id:'c_grupos',title:'Grupos de padrões',w:1100,height:815,image:buildLifenergyV2GroupsGraphic(n,r,rows)},
   ];
   const out:V2Chart[]=[];
   // Sequencial: protege memória e CPU da função serverless.
