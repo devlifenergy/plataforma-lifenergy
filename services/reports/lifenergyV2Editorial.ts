@@ -135,8 +135,7 @@ function documentBody(
       ? 'Codificação registrada na aplicação (submetida; revisão formal pendente)'
       : 'Codificação automática OpenAI em calibração';
   add(small('Modelo Matemático Lifenergy V2 · Tempos medidos · '+provenance));
-  // O item de orientação inicia na primeira página, antes das tabelas cadastrais.
-  add(h1('1. Como ler o relatório'),...fixedIntro.map(t=>para(t)));
+  // O relatório abre com identificação, registro e fractais aplicados.
   add(h2('Identificação'),table([
     ['Campo','Dados'],
     ['Nome',data.response.full_name||'—'],
@@ -162,6 +161,10 @@ function documentBody(
     ['Fractal','Vórtice e ponto de conexão','Enunciado'],
     ...rows.map(row=>[String(row.position),appliedDescription(row,r),row.presented_activity])
   ],[1020,3320,5160]));
+  // A seção de orientação vem depois dos fractais, e permanece junta.
+  // O Word a leva para a página seguinte quando não há espaço disponível.
+  add(h1('1. Como ler o relatório'),
+    para(fixedIntro[0],{keep:true}),para(fixedIntro[1]));
   add(h1('2. Registro de dados'));
   for(const row of rows){
     const fr=r.fractals.find(f=>f.code===row.fractal_code);
@@ -226,7 +229,7 @@ function documentBody(
   add(h1('5. Frequência vibratória dos pontos'));
   add(para('A amplitude é definida como a energia revelada do ponto: considera a hierarquia, o peso do fractal, o ritmo e a distribuição entre um ou dois pontos de conexão.'),
     para('A frequência de cada resposta é a fluência da escrita dividida pelo Fibonacci da carta. Quando várias respostas citam o mesmo ponto, a frequência do ponto é ponderada por suas contribuições de energia.'),
-    para('Como ler o gráfico de frequência: no painel A, cada ponto de conexão é localizado pelo índice de frequência de vibração no eixo horizontal e pela amplitude revelada no eixo vertical. O tamanho das bolhas indica sua energia total, incluindo a projeção. A escala horizontal amplia a faixa onde se concentram mais pontos, sem alterar seus valores. Quando bolhas ficariam sobrepostas, uma linha fina liga a posição matemática verdadeira à bolha deslocada apenas para visualização.'),
+    para('Como ler o gráfico de frequência: no painel A, cada ponto de conexão é localizado pelo índice de frequência de vibração no eixo horizontal e pela amplitude revelada no eixo vertical. O tamanho das bolhas indica sua energia total, incluindo a projeção. A escala é linear e a posição das bolhas corresponde exatamente aos valores calculados: nenhuma bolha é deslocada. Para melhorar a legibilidade em regiões mais próximas, o diâmetro dos marcadores é reduzido e apenas os nomes são reposicionados, com linhas-guia quando necessário.'),
     para('No painel B, cada ponto é representado por sua onda ao longo do tempo, iniciada a partir da resposta correspondente; os rótulos indicam amplitude e índice de frequência. No painel C, as ondas dos pontos de um mesmo campo são combinadas: a linha mais forte corresponde ao resultado do campo, e as linhas mais claras representam suas contribuições individuais. Reforços e cancelamentos formam a interferência matemática. Essas grandezas descrevem o comportamento do modelo e não representam ondas físicas ou frequências cerebrais medidas.'),
     chart('c_ondas'),rich('O que os dados mostram.',n.waveReading));
   const top=r.points.filter(p=>p.measuredPct>0).sort((a,b)=>b.totalPct-a.totalPct).slice(0,3);

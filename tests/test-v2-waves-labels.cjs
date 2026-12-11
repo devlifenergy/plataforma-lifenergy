@@ -24,7 +24,7 @@ function walk(n){
  if(!n||typeof n!=='object')return;
  if(n.type==='text')labels.push({text:String(n.props.children??''),x:Number(n.props.x),
    y:Number(n.props.y),size:Number(n.props.fontSize)});
- if(n.type==='circle'&&Number(n.props.r)>=7&&Number(n.props.cx)>=70&&
+ if(n.type==='circle'&&Number(n.props.r)>=1&&Number(n.props.cx)>=70&&
     Number(n.props.cx)<=510&&Number(n.props.cy)>=168&&Number(n.props.cy)<=502){
    circles.push({x:Number(n.props.cx),y:Number(n.props.cy),r:Number(n.props.r)});
  }
@@ -38,11 +38,27 @@ const a=labels.filter(l=>expected.has(l.text)&&l.size===13&&
 assert.equal(a.length,points.length,'Todos os pontos A23 devem ser rotulados no painel A');
 assert.equal(new Set(a.map(l=>l.text)).size,a.length,'Sem duplicar rótulos');
 assert.equal(circles.length,points.length,'Uma bolha para cada ponto revelado no painel A');
+const components=[];
+for(const fractal of r.fractals)for(const answer of fractal.responses){
+  const ids=[answer.principal,...(answer.secondary?[answer.secondary]:[])];
+  for(const id of ids)components.push({id,f:answer.frequency,energy:answer.effectiveEnergy/ids.length});
+}
+const freq=id=>{
+ const cc=components.filter(c=>c.id===id),sum=cc.reduce((n,c)=>n+c.energy,0);
+ return sum?cc.reduce((n,c)=>n+c.f*c.energy,0)/sum:0;
+};
+const maxF=Math.max(140,Math.ceil(Math.max(...points.map(p=>freq(p.id)*100))/20)*20);
+const topY=Math.max(8,Math.ceil(Math.max(2,...points.map(p=>p.measuredPct*100))/2)*2);
+for(const p of points){
+ const xp=70+440*freq(p.id)*100/maxF, yp=168+334*(1-p.measuredPct*100/topY);
+ assert.ok(circles.some(c=>Math.abs(c.x-xp)<0.01&&Math.abs(c.y-yp)<0.01),
+   'O ponto '+p.name+' deve permanecer nas coordenadas matemáticas reais');
+}
 for(const [i,x] of circles.entries())for(const y of circles.slice(i+1)){
- assert.ok(Math.hypot(x.x-y.x,x.y-y.y)>=x.r+y.r+4.5,
+ assert.ok(Math.hypot(x.x-y.x,x.y-y.y)>=x.r+y.r+0.5,
   'Bolhas sobrepostas em A: '+JSON.stringify(x)+' / '+JSON.stringify(y));
 }
-assert.ok(labels.some(l=>l.text.includes('faixa ampliada')),'Escala ampliada deve estar identificada');
+assert.ok(labels.some(l=>l.text.includes('coordenadas reais')),'Escala linear deve ser identificada');
 const bounds=a.map(l=>({...l,width:Math.max(42,l.text.length*7.5+5)}));
 for(const [i,l] of bounds.entries()){
  assert.ok(l.x>=78&&l.x+l.width<=562,'Rótulo horizontalmente visível: '+l.text);

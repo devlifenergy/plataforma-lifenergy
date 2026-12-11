@@ -8,8 +8,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     xml = z.read("word/document.xml")
 root = ET.fromstring(xml)
 text = "".join(t.text or "" for t in root.iter(W + "t"))
-assert text.index("1. Como ler o relatório") < text.index("Identificação"), "Como ler deve estar na primeira seção"
-assert text.index("Identificação") < text.index("Fractais aplicados"), "Ordem de identificação"
+assert text.index("Identificação") < text.index("Registro da aplicação") < text.index("Fractais aplicados") < text.index("1. Como ler o relatório"), "Ordem de abertura incorreta"
 tables = list(root.iter(W + "tbl"))
 for tbl in tables:
     for row in tbl.findall(W + "tr"):
@@ -34,4 +33,4 @@ assert found == {"Fractal", "Hierarquia", "Ordem"}, "Títulos de tabelas ausente
 assert "relação consigo" in text and "ressonância" in text, "Explicações não encontradas"
 assert "painel A" in text and "painel B" in text and "painel C" in text, "Guia de frequência incompleto"
 assert "quatro etapas conectadas" in text, "Leitura Sankey não detalhada"
-print("DOCX LAYOUT OK: orientação antes da identificação; títulos Fractal, Hierarquia e Ordem sem quebra; gráficos explicados.")
+print("DOCX LAYOUT OK: Identificação, Registro, Fractais, Como ler; títulos e gráficos validados.")

@@ -439,98 +439,85 @@ export function buildLifenergyV2WavesGraphic(r:Calculation):N{
     }
     return path;
   };
-  // A: escala não uniforme com faixa frequencial ampliada e ticks inteiros.
-  // A posição verdadeira é marcada por um pequeno ponto, e qualquer
-  // deslocamento anticollision da bolha aparece explicitamente com conector.
+  // A · Escala linear (referência V4): cada bolha permanece exatamente
+  // em sua coordenada matemática. Somente os nomes podem ser reposicionados.
   const px=70,py=168,pw=440,ph=334;
   const measuredMax=Math.max(2,...pointList.map(p=>p.measuredPct*100));
   const totalMax=Math.max(1e-12,...pointList.map(p=>p.totalPct));
   const topY=Math.max(8,Math.ceil(measuredMax/2)*2);
-  const maxF=Math.max(100,Math.ceil(Math.max(...pointList.map(p=>frequency(p.id)*100))/20)*20);
-  const focusF=Math.max(20,Math.min(50,Math.round(maxF*.4)));
-  const focusRatio=.73;
-  const xFor=(index:number)=>px+pw*(index<=focusF
-    ? focusRatio*index/focusF
-    : focusRatio+(1-focusRatio)*(index-focusF)/(maxF-focusF));
+  const maxF=Math.max(140,Math.ceil(Math.max(...pointList.map(p=>frequency(p.id)*100))/20)*20);
+  const xFor=(index:number)=>px+pw*index/maxF;
+  const yFor=(pct:number)=>py+ph*(1-pct/topY);
   a.push(T(54,117,'A · Onde cada ponto vibra',21,INK,700),
-    T(70,148,'Amplitude revelada (%) · faixa ampliada até f×100 '+focusF,13,GRAY));
-  a.push(R(px,py,pw*focusRatio,ph,'#F5FAFC'));
-  const ticks=[...new Set([0,Math.round(focusF/4),Math.round(focusF/2),
-    Math.round(focusF*3/4),focusF,Math.round((focusF+maxF)/2),maxF])].sort((a,b)=>a-b);
-  for(const tick of ticks){
-    const x=xFor(tick);
-    a.push(L(x,py,x,py+ph,tick===focusF?'#9ABCC7':'#E3E7E9',tick===focusF?2:1.1),
-      T(x,py+ph+22,tick,12,GRAY,400,'middle'));
+    T(70,148,'Amplitude revelada (%) · pontos nas coordenadas reais',13,GRAY));
+  for(let i=0;i<=7;i++){
+    const v=Math.round(maxF*i/7),x=xFor(v);
+    a.push(L(x,py,x,py+ph,'#E3E7E9',1.1),
+      T(x,py+ph+22,v,12,GRAY,400,'middle'));
   }
-  for(let i=0;i<=4;i++){
-    const y=py+ph-i*ph/4;
+  for(let i=0;i<=5;i++){
+    const v=Math.round(topY*i/5),y=yFor(topY*i/5);
     a.push(L(px,y,px+pw,y,'#E3E7E9',1.2),
-      T(px-14,y+5,Math.round(i*topY/4),12,GRAY,400,'end'));
+      T(px-14,y+5,v,12,GRAY,400,'end'));
   }
-  a.push(L(px,py,px,py+ph,'#8E989E',2),L(px,py+ph,px+pw,py+ph,'#8E989E',2),
+  a.push(L(px,py,px,py+ph,'#87969D',2),
+    L(px,py+ph,px+pw,py+ph,'#87969D',2),
     T(px+pw/2,py+ph+50,'Índice de frequência (f × 100)',14,GRAY,400,'middle'));
-  const bubbles:Array<{id:string;x:number;y:number;cx:number;cy:number;r:number;name:string}>=[];
-
-  for(const p of pointList){
-    const anchorX=xFor(frequency(p.id)*100);
-    const anchorY=py+ph*(1-p.measuredPct*100/topY);
-    const radius=7+7*Math.sqrt(p.totalPct/totalMax);
-    const candidates:Array<[number,number]>=[[0,0]];
-    for(const d of [16,27,38,50,64,80,100,120,150]){
-      for(let angle=0;angle<16;angle++){
-        const theta=2*Math.PI*angle/16;
-        candidates.push([Math.cos(theta)*d,Math.sin(theta)*d]);
-      }
-    }
-    const free=candidates.find(([dx,dy])=>{
-      const x=anchorX+dx,y=anchorY+dy;
-      return x-radius>=px+4&&x+radius<=px+pw-4&&
-        y-radius>=py+4&&y+radius<=py+ph-4&&
-        bubbles.every(q=>Math.hypot(x-q.x,y-q.y)>=radius+q.r+5);
-    });
-    if(!free)throw new Error('Distribuição das bolhas excedeu o painel de frequências.');
-    const [dx,dy]=free,x=anchorX+dx,y=anchorY+dy;
-    bubbles.push({id:p.id,x,y,cx:anchorX,cy:anchorY,r:radius,name:p.name});
-    if(Math.hypot(dx,dy)>1){
-      a.push(L(anchorX,anchorY,x,y,'#9DAEB8',1.4));
-      a.push(C(anchorX,anchorY,3,'#FFFFFF',{stroke:COLORS[p.vortex],strokeWidth:1.8}));
-    }
-    a.push(C(x,y,radius,LIGHT[p.vortex],{stroke:COLORS[p.vortex],strokeWidth:2.4}));
+  type Bubble={id:string;x:number;y:number;r:number;name:string};
+  const rawBubbles=pointList.map(p=>({
+    point:p,x:xFor(frequency(p.id)*100),y:yFor(p.measuredPct*100),
+    requested:4.5+5*Math.sqrt(p.totalPct/totalMax)
+  }));
+  const bubbles:Bubble[]=[];
+  for(const b of rawBubbles){
+    // O raio é limitado pela distância ao vizinho, em vez de deslocar o dado.
+    const neighbours=rawBubbles.filter(q=>q.point.id!==b.point.id);
+    const nearest=neighbours.length
+      ?Math.min(...neighbours.map(q=>Math.hypot(q.x-b.x,q.y-b.y)))
+      :Infinity;
+    const radius=Math.min(b.requested,Math.max(1.2,(nearest-3)/2));
+    bubbles.push({id:b.point.id,x:b.x,y:b.y,r:radius,name:b.point.name});
+    a.push(C(b.x,b.y,radius,LIGHT[b.point.vortex],
+      {stroke:COLORS[b.point.vortex],strokeWidth:Math.min(2,radius*.4)}));
   }
-  // Texto nunca ocupa a área de outra bolha; se necessário, usa linha-guia.
-  const labelsPlaced:Array<{x:number;y:number;width:number}>=[];
-  const lxMin=px+8,lxMax=px+pw+52,lyMin=py+18,lyMax=py+ph-8;
+  // Rótulos não devem cobrir outros marcadores; posições calculadas continuam intactas.
+  const placed:Array<{x:number;y:number;width:number}>=[];
+  const lxMin=px+8,lxMax=px+pw+55,lyMin=py+18,lyMax=py+ph-7;
   const fits=(x:number,y:number,width:number)=>x>=lxMin&&x+width<=lxMax&&
     y>=lyMin&&y<=lyMax&&
-    labelsPlaced.every(q=>x+width+6<=q.x||q.x+q.width+6<=x||
+    placed.every(q=>x+width+5<=q.x||q.x+q.width+5<=x||
       y+5<=q.y-13||q.y+5<=y-13)&&
     bubbles.every(q=>{
-      const nearestX=Math.max(x,Math.min(q.x,x+width));
-      const nearestY=Math.max(y-13,Math.min(q.y,y+5));
-      return Math.hypot(q.x-nearestX,q.y-nearestY)>=q.r+3;
+      const xx=Math.max(x,Math.min(q.x,x+width));
+      const yy=Math.max(y-13,Math.min(q.y,y+5));
+      return Math.hypot(q.x-xx,q.y-yy)>=q.r+3;
     });
   for(const b of bubbles){
-    const label=short(b.name,22),width=Math.max(42,label.length*7.5+5);
-    const right=b.x+b.r+10,left=b.x-b.r-10-width;
-    const candidates:Array<[number,number]>=[
-      [right,b.y-9],[left,b.y-9],[right,b.y+22],[left,b.y+22],
-      [right,b.y-32],[left,b.y-32],[right,b.y+42],[left,b.y+42],
-      [right,b.y-53],[left,b.y+63]
+    const label=short(b.name,22),width=Math.max(40,label.length*7.5+5);
+    const dx=b.r+9;
+    const nearby:Array<[number,number]>=[
+      [b.x+dx,b.y-9],[b.x-dx-width,b.y-9],
+      [b.x+dx,b.y+19],[b.x-dx-width,b.y+19],
+      [b.x+dx,b.y-29],[b.x-dx-width,b.y-29],
+      [b.x+dx,b.y+38],[b.x-dx-width,b.y+38],
+      [b.x+dx,b.y-49],[b.x-dx-width,b.y+58]
     ];
-    let spot=candidates.find(([x,y])=>fits(x,y,width));
-    if(!spot){
-      const free:Array<[number,number]>=[];
-      for(const x of [lxMin,lxMin+145,lxMin+290]){
-        for(let y=lyMin;y<=lyMax;y+=20)if(fits(x,y,width))free.push([x,y]);
+    let placement=nearby.find(([x,y])=>fits(x,y,width));
+    if(!placement){
+      const options:Array<[number,number]>=[];
+      for(const x of [lxMin,lxMin+128,lxMin+256,lxMin+366]){
+        for(let y=lyMin;y<=lyMax;y+=18)if(fits(x,y,width))options.push([x,y]);
       }
-      free.sort((aa,bb)=>Math.abs(aa[1]-b.y)-Math.abs(bb[1]-b.y)||
-        Math.abs(aa[0]-b.x)-Math.abs(bb[0]-b.x));
-      spot=free[0];
+      options.sort((a,c)=>Math.abs(a[1]-b.y)-Math.abs(c[1]-b.y)
+        ||Math.abs(a[0]-b.x)-Math.abs(c[0]-b.x));
+      placement=options[0];
     }
-    if(!spot)throw new Error('Rótulo sem espaço livre no painel de frequências.');
-    const [lx,ly]=spot;
-    labelsPlaced.push({x:lx,y:ly,width});
-    if(Math.hypot(lx-b.x,ly-b.y)>b.r+22)a.push(L(b.x,b.y,lx-3,ly-4,'#B5BFC4',1));
+    if(!placement)throw new Error('Não há espaço legível para todos os rótulos do gráfico A.');
+    const [lx,ly]=placement;
+    placed.push({x:lx,y:ly,width});
+    if(Math.hypot(lx-b.x,ly-b.y)>b.r+20){
+      a.push(L(b.x,b.y,lx-2,ly-4,'#9DADB5',1));
+    }
     a.push(T(lx,ly,label,13,INK,700));
   }
   a.push(T(605,117,'B · A onda de cada ponto no tempo',21,INK,700),
