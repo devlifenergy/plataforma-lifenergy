@@ -57,6 +57,8 @@ jobs:
         run: node tests/test-v2-groups-layout.cjs
       - name: Render six charts and DOCX offline
         run: node tests/test-v2-editorial-render.cjs
+      - name: Verify DOCX opening, column headers and chart explanations
+        run: python3 tests/test-v2-docx-layout.py _v2_smoke_artifact.docx
       - uses: actions/upload-artifact@v4
         if: success()
         with:

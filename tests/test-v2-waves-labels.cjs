@@ -18,12 +18,16 @@ const applied=[
 ];
 const r=calculateLifenergyV2({fractals:applied,timingSource:'measured',sourceId:'A23_WAVES'});
 const shape=buildLifenergyV2WavesGraphic(r);
-const labels=[];
+const labels=[],circles=[];
 function walk(n){
  if(Array.isArray(n)){n.forEach(walk);return;}
  if(!n||typeof n!=='object')return;
  if(n.type==='text')labels.push({text:String(n.props.children??''),x:Number(n.props.x),
    y:Number(n.props.y),size:Number(n.props.fontSize)});
+ if(n.type==='circle'&&Number(n.props.r)>=7&&Number(n.props.cx)>=70&&
+    Number(n.props.cx)<=510&&Number(n.props.cy)>=168&&Number(n.props.cy)<=502){
+   circles.push({x:Number(n.props.cx),y:Number(n.props.cy),r:Number(n.props.r)});
+ }
  walk(n.props?.children);
 }
 walk(shape);
@@ -33,6 +37,12 @@ const a=labels.filter(l=>expected.has(l.text)&&l.size===13&&
   l.x>=70&&l.x<=575&&l.y>=168&&l.y<=502);
 assert.equal(a.length,points.length,'Todos os pontos A23 devem ser rotulados no painel A');
 assert.equal(new Set(a.map(l=>l.text)).size,a.length,'Sem duplicar rótulos');
+assert.equal(circles.length,points.length,'Uma bolha para cada ponto revelado no painel A');
+for(const [i,x] of circles.entries())for(const y of circles.slice(i+1)){
+ assert.ok(Math.hypot(x.x-y.x,x.y-y.y)>=x.r+y.r+4.5,
+  'Bolhas sobrepostas em A: '+JSON.stringify(x)+' / '+JSON.stringify(y));
+}
+assert.ok(labels.some(l=>l.text.includes('faixa ampliada')),'Escala ampliada deve estar identificada');
 const bounds=a.map(l=>({...l,width:Math.max(42,l.text.length*7.5+5)}));
 for(const [i,l] of bounds.entries()){
  assert.ok(l.x>=78&&l.x+l.width<=562,'Rótulo horizontalmente visível: '+l.text);

@@ -57,7 +57,9 @@ function rich(label:string,body:string):string{
 }
 function cell(value:unknown,width:number,header=false,alternate=false):string{
   const fill=header?TEAL:alternate?LIGHT:'FFFFFF';
+  const noWrap=header&&['Fractal','Hierarquia','Ordem'].includes(String(value));
   const prop='<w:tcPr><w:tcW w:w="'+width+'" w:type="dxa"/><w:shd w:fill="'+fill+'"/>'+
+    (noWrap?'<w:noWrap/>':'')+
     '<w:vAlign w:val="center"/></w:tcPr>';
   const word='<w:p><w:pPr><w:pStyle w:val="TableText"/></w:pPr>'+
     '<w:r><w:rPr>'+(header?'<w:b/><w:color w:val="FFFFFF"/>':'')+'</w:rPr>'+
@@ -104,9 +106,7 @@ function appliedDescription(row:AutomaticFractalRow,r:Calculation):string{
   const fr=r.fractals.find(f=>f.code===row.fractal_code);
   const p=CONNECTION_POINTS.find(p=>p.id===fr?.appliedPoint);
   if(!p)return row.fractal_code||'Fractal não informado';
-  const k=Number((row.fractal_code||'').match(/_f(\d+)$/)?.[1]||'1');
-  const n=LIFENERGY_FRACTAL_MATRIX.flatMap(v=>v.connectionPoints).find(c=>c.id===p.id)?.fractals.length||0;
-  return name(p.vortex)+' · '+p.name+' ('+row.fractal_code+' · fractal '+k+' de '+n+')';
+  return name(p.vortex)+' · '+p.name;
 }
 function lookupActivity(pointId:string|null):string{
   if(!pointId)return 'Nenhuma carta identificada';
@@ -135,6 +135,8 @@ function documentBody(
       ? 'Codificação registrada na aplicação (submetida; revisão formal pendente)'
       : 'Codificação automática OpenAI em calibração';
   add(small('Modelo Matemático Lifenergy V2 · Tempos medidos · '+provenance));
+  // O item de orientação inicia na primeira página, antes das tabelas cadastrais.
+  add(h1('1. Como ler o relatório'),...fixedIntro.map(t=>para(t)));
   add(h2('Identificação'),table([
     ['Campo','Dados'],
     ['Nome',data.response.full_name||'—'],
@@ -159,8 +161,7 @@ function documentBody(
   add(h2('Fractais aplicados'),table([
     ['Fractal','Vórtice e ponto de conexão','Enunciado'],
     ...rows.map(row=>[String(row.position),appliedDescription(row,r),row.presented_activity])
-  ],[650,3450,5400]));
-  add(h1('1. Como ler o relatório'),...fixedIntro.map(t=>para(t)));
+  ],[1020,3320,5160]));
   add(h1('2. Registro de dados'));
   for(const row of rows){
     const fr=r.fractals.find(f=>f.code===row.fractal_code);
@@ -177,7 +178,7 @@ function documentBody(
       responseRows.push([String(i),String(fields['response_'+i]??''),partOf(Number(fields['hierarchy_'+i])),
         String(fields['justification_'+i]??''),codes+'. '+(narrative.patterns[i-1]||'')]);
     }
-    add(table(responseRows,[430,1600,700,2850,3920]));
+    add(table(responseRows,[480,1700,1460,2680,3180]));
   }
   add(para('O gráfico liga a ordem de escrita ao peso da hierarquia. Linhas que se cruzam mostram o quanto a reflexão reorganizou o primeiro impulso.'),
     chart('c_slope'),
@@ -189,7 +190,8 @@ function documentBody(
     ' na faixa esperada. '+tensions+' resposta(s) de maior hierarquia apresentaram ritmo lento. '+
     'A classificação temporal é relativa à própria pessoa e não mede processos cerebrais diretamente.'));
   add(h1('3. Síntese dos padrões'));
-  add(para('Cada círculo localiza os seis pontos do campo e representa energia revelada por núcleo sólido e ressonância por halo claro.'),
+  add(para('Como ler o gráfico: cada um dos três círculos representa um campo de relação — consigo, com o outro e com o todo — e cada marcador na borda corresponde a um dos seis pontos de conexão daquele campo, em posição definida pela matriz Lifenergy. O triângulo interno localiza o vértice 9 na parte superior, o 3 à direita (hemisfério esquerdo, HE) e o 6 à esquerda (hemisfério direito, HD). O percentual no centro expressa a parcela da energia total projetada para o respectivo campo.'),
+    para('O tamanho do marcador representa a energia total atribuída ao ponto. Seu núcleo preenchido mostra a parcela revelada pelo modelo a partir das respostas e das cartas aplicadas; o halo claro corresponde à parcela projetada por ressonância. Um marcador com apenas halo indica um ponto sem energia diretamente revelada que ainda recebe projeção dos pontos conectados. Os nomes destacados identificam os pontos ativados; a ausência de citação em uma resposta não significa ausência de capacidade ou vínculo.'),
     chart('c_circulos'));
   const directlyCited=responseCitedPointNames(r);
   const baseOnly=baseOnlyPointNames(r);
@@ -197,7 +199,8 @@ function documentBody(
     directlyCited.join(', ')+'.'+(baseOnly.length?' A atividade aplicada também fixa energia de base em '+
     baseOnly.join(', ')+', sem representar uma resposta que tenha citado esse ponto.':'')));
   for(const f of n.fractals)add(rich('Fractal '+f.position+'.',f.interpretation));
-  add(para('O fluxo a seguir mostra como a energia das cartas e respostas se distribui pelos pontos, pelos campos e pela ressonância matemática.'),
+  add(para('Como a energia é medida e projetada: leia o fluxo continuamente da esquerda para a direita, em quatro etapas conectadas. Na etapa 1, cada resposta recebe energia conforme a posição do fractal, sua hierarquia e o ritmo de escrita, enquanto a carta aplicada acrescenta uma energia de base ao seu próprio ponto. Na etapa 2, essa energia se distribui pelos pontos de conexão revelados; quando uma resposta contém pontos principal e secundário, sua contribuição é dividida entre os dois.'),
+    para('Na etapa 3, as contribuições dos pontos são reunidas nos campos consigo, com o outro e com o todo. Na etapa 4, a energia revelada nesses campos é ampliada pelo cálculo de ressonância, formando a energia total projetada. A espessura das faixas indica a distribuição de energia; as faixas contínuas permitem acompanhar cada parcela entre as etapas. O trecho mais forte representa a energia revelada e o halo claro representa a projeção. A projeção é matemática: não é uma segunda resposta nem uma medição física.'),
     chart('c_sankey'),h2('Síntese lógica'),para(n.logicalSynthesis));
   add(h1('4. Resultado do modelo matemático'));
   const fields=r.aggregates.vortex,vs=(['consigo','outro','todo'] as const);
@@ -212,6 +215,8 @@ function documentBody(
     fmt(fields.consigo.measuredPct)+', '+fmt(fields.outro.measuredPct)+' e '+fmt(fields.todo.measuredPct)+
     '. O lado HE concentra '+fmt(r.aggregates.hemisphere.HE.totalPct)+
     ' e HD '+fmt(r.aggregates.hemisphere.HD.totalPct)+'.'),
+    para('Como ler o gráfico de barras: o painel esquerdo mostra a distribuição entre os três campos de relação; o direito apresenta os vértices do Triângulo de Tesla: 3 (expansão), 6 (convergência) e 9 (integração). Em cada barra, o segmento escuro corresponde à energia diretamente revelada no modelo, e o segmento claro à energia projetada por ressonância. O valor de energia total aparece indicado como E, e a parcela revelada aparece como M, ambos em percentuais inteiros.'),
+    para('Compare a parte escura com o comprimento total da barra. Um campo pode apresentar energia total elevada, mas ter pequena parcela diretamente revelada: nesse caso, grande parte de seu resultado é projeção, não conteúdo citado. No Triângulo de Tesla, a comparação mostra onde a energia já está mais presente nas respostas e quais vértices aparecem sobretudo como possibilidade de expansão. Os valores são exibidos fora das barras, inclusive quando a parcela revelada é pequena ou nula.'),
     chart('c_barras'),para(n.fieldsVertices));
   add(para('No Triângulo de Tesla, a energia total se distribui entre expansão (3) '+
     fmt(r.aggregates.vertex['3'].totalPct)+', convergência (6) '+
@@ -221,7 +226,8 @@ function documentBody(
   add(h1('5. Frequência vibratória dos pontos'));
   add(para('A amplitude é definida como a energia revelada do ponto: considera a hierarquia, o peso do fractal, o ritmo e a distribuição entre um ou dois pontos de conexão.'),
     para('A frequência de cada resposta é a fluência da escrita dividida pelo Fibonacci da carta. Quando várias respostas citam o mesmo ponto, a frequência do ponto é ponderada por suas contribuições de energia.'),
-    para('As ondas começam no tempo de cada resposta; a composição das ondas produz interferências no modelo. Essas grandezas são construções matemáticas descritivas, não frequências físicas do cérebro.'),
+    para('Como ler o gráfico de frequência: no painel A, cada ponto de conexão é localizado pelo índice de frequência de vibração no eixo horizontal e pela amplitude revelada no eixo vertical. O tamanho das bolhas indica sua energia total, incluindo a projeção. A escala horizontal amplia a faixa onde se concentram mais pontos, sem alterar seus valores. Quando bolhas ficariam sobrepostas, uma linha fina liga a posição matemática verdadeira à bolha deslocada apenas para visualização.'),
+    para('No painel B, cada ponto é representado por sua onda ao longo do tempo, iniciada a partir da resposta correspondente; os rótulos indicam amplitude e índice de frequência. No painel C, as ondas dos pontos de um mesmo campo são combinadas: a linha mais forte corresponde ao resultado do campo, e as linhas mais claras representam suas contribuições individuais. Reforços e cancelamentos formam a interferência matemática. Essas grandezas descrevem o comportamento do modelo e não representam ondas físicas ou frequências cerebrais medidas.'),
     chart('c_ondas'),rich('O que os dados mostram.',n.waveReading));
   const top=r.points.filter(p=>p.measuredPct>0).sort((a,b)=>b.totalPct-a.totalPct).slice(0,3);
   for(const p of top){const meta=LIFENERGY_V2_POINT_RULES.find(x=>x.id===p.id);
@@ -252,7 +258,7 @@ function documentBody(
         lookupActivity(t.pointId),V2_ENTRY_DEVELOPMENT_GOALS[t.pointId||'']||
           competency?.competencia_proxima_entrega||'Explorar novos vínculos e repertórios'];
     })];
-  add(table(trail,[500,1950,4950,2100]),
+  add(table(trail,[940,2010,4490,2060]),
     para('Na leitura fenomenológica, a trilha não corrige: oferece condições para que o potencial de desenvolvimento encontre novos caminhos. O processo é uma rematrização: reorganizar experiências para que padrões antigos deem lugar a escolhas mais livres.'));
   add(h1('9. Síntese'),rich('Movimento central.',n.centralMovement),
     rich('Do impulso à reflexão.',n.impulseReflection),

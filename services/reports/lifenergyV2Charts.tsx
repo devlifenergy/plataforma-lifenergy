@@ -439,17 +439,28 @@ export function buildLifenergyV2WavesGraphic(r:Calculation):N{
     }
     return path;
   };
-  // A · Escala em unidades inteiras: f × 100 evita casas decimais.
+  // A: escala não uniforme com faixa frequencial ampliada e ticks inteiros.
+  // A posição verdadeira é marcada por um pequeno ponto, e qualquer
+  // deslocamento anticollision da bolha aparece explicitamente com conector.
   const px=70,py=168,pw=440,ph=334;
   const measuredMax=Math.max(2,...pointList.map(p=>p.measuredPct*100));
+  const totalMax=Math.max(1e-12,...pointList.map(p=>p.totalPct));
   const topY=Math.max(8,Math.ceil(measuredMax/2)*2);
   const maxF=Math.max(100,Math.ceil(Math.max(...pointList.map(p=>frequency(p.id)*100))/20)*20);
+  const focusF=Math.max(20,Math.min(50,Math.round(maxF*.4)));
+  const focusRatio=.73;
+  const xFor=(index:number)=>px+pw*(index<=focusF
+    ? focusRatio*index/focusF
+    : focusRatio+(1-focusRatio)*(index-focusF)/(maxF-focusF));
   a.push(T(54,117,'A · Onde cada ponto vibra',21,INK,700),
-    T(70,148,'Amplitude (% da energia revelada)',14,GRAY));
-  for(let i=0;i<=5;i++){
-    const x=px+pw*i/5;
-    a.push(L(x,py,x,py+ph,'#E3E7E9',1.1),
-      T(x,py+ph+22,Math.round(i*maxF/5),12,GRAY,400,'middle'));
+    T(70,148,'Amplitude revelada (%) · faixa ampliada até f×100 '+focusF,13,GRAY));
+  a.push(R(px,py,pw*focusRatio,ph,'#F5FAFC'));
+  const ticks=[...new Set([0,Math.round(focusF/4),Math.round(focusF/2),
+    Math.round(focusF*3/4),focusF,Math.round((focusF+maxF)/2),maxF])].sort((a,b)=>a-b);
+  for(const tick of ticks){
+    const x=xFor(tick);
+    a.push(L(x,py,x,py+ph,tick===focusF?'#9ABCC7':'#E3E7E9',tick===focusF?2:1.1),
+      T(x,py+ph+22,tick,12,GRAY,400,'middle'));
   }
   for(let i=0;i<=4;i++){
     const y=py+ph-i*ph/4;
@@ -458,42 +469,68 @@ export function buildLifenergyV2WavesGraphic(r:Calculation):N{
   }
   a.push(L(px,py,px,py+ph,'#8E989E',2),L(px,py+ph,px+pw,py+ph,'#8E989E',2),
     T(px+pw/2,py+ph+50,'Índice de frequência (f × 100)',14,GRAY,400,'middle'));
-  // Geometria de rótulos baseada em caixas de texto: a posição do dado NÃO muda.
-  // Tenta vizinhança do ponto; em congestão usa faixas livres dentro do painel A.
-  const occupied:Array<{x:number;y:number;width:number}>=[];
-  const xMin=px+8,xMax=px+pw+52,yMin=py+17,yMax=py+ph-9;
-  const fits=(x:number,y:number,width:number)=>x>=xMin&&x+width<=xMax&&
-    y>=yMin&&y<=yMax&&occupied.every(b=>
-      x+width+6<=b.x||b.x+b.width+6<=x||y+5<=b.y-13||b.y+5<=y-13);
+  const bubbles:Array<{id:string;x:number;y:number;cx:number;cy:number;r:number;name:string}>=[];
+
   for(const p of pointList){
-    const x=px+pw*(frequency(p.id)*100/maxF);
-    const y=py+ph*(1-p.measuredPct*100/topY);
-    const radius=8+12*Math.sqrt(p.measuredPct/Math.max(measuredMax/100,1e-12));
-    a.push(C(x,y,radius,LIGHT[p.vortex],{stroke:COLORS[p.vortex],strokeWidth:2.5}));
-    const label=short(p.name,22),labelWidth=Math.max(42,label.length*7.5+5);
-    const right=x+radius+11,left=x-radius-11-labelWidth;
-    const candidates:Array<[number,number]>=[
-      [right,y-13],[right,y+21],[left,y-13],[left,y+21],
-      [right,y-34],[left,y-34],[right,y+42],[left,y+42],
-      [right,y-55],[left,y+63]
-    ];
-    let chosen=candidates.find(([lx,ly])=>fits(lx,ly,labelWidth));
-    if(!chosen){
-      // Preferir o espaço vertical mais próximo, sem recortes nem sobreposição.
-      const lanes=[xMin,xMin+145,xMin+290];
-      const free:Array<[number,number]>=[];
-      for(const lx of lanes)for(let ly=yMin;ly<=yMax;ly+=21){
-        if(fits(lx,ly,labelWidth))free.push([lx,ly]);
+    const anchorX=xFor(frequency(p.id)*100);
+    const anchorY=py+ph*(1-p.measuredPct*100/topY);
+    const radius=7+7*Math.sqrt(p.totalPct/totalMax);
+    const candidates:Array<[number,number]>=[[0,0]];
+    for(const d of [16,27,38,50,64,80,100,120,150]){
+      for(let angle=0;angle<16;angle++){
+        const theta=2*Math.PI*angle/16;
+        candidates.push([Math.cos(theta)*d,Math.sin(theta)*d]);
       }
-      free.sort((aa,bb)=>Math.abs(aa[1]-y)-Math.abs(bb[1]-y)||
-        Math.abs(aa[0]-x)-Math.abs(bb[0]-x));
-      chosen=free[0];
     }
-    if(!chosen)throw new Error('Gráfico de frequência: rótulos excedem espaço legível.');
-    const [lx,ly]=chosen;
-    occupied.push({x:lx,y:ly,width:labelWidth});
-    if(Math.abs(lx-(x+radius))>15||Math.abs(ly-y)>18)
-      a.push(L(x+radius,y,lx-3,ly-5,'#B5BFC4',1));
+    const free=candidates.find(([dx,dy])=>{
+      const x=anchorX+dx,y=anchorY+dy;
+      return x-radius>=px+4&&x+radius<=px+pw-4&&
+        y-radius>=py+4&&y+radius<=py+ph-4&&
+        bubbles.every(q=>Math.hypot(x-q.x,y-q.y)>=radius+q.r+5);
+    });
+    if(!free)throw new Error('Distribuição das bolhas excedeu o painel de frequências.');
+    const [dx,dy]=free,x=anchorX+dx,y=anchorY+dy;
+    bubbles.push({id:p.id,x,y,cx:anchorX,cy:anchorY,r:radius,name:p.name});
+    if(Math.hypot(dx,dy)>1){
+      a.push(L(anchorX,anchorY,x,y,'#9DAEB8',1.4));
+      a.push(C(anchorX,anchorY,3,'#FFFFFF',{stroke:COLORS[p.vortex],strokeWidth:1.8}));
+    }
+    a.push(C(x,y,radius,LIGHT[p.vortex],{stroke:COLORS[p.vortex],strokeWidth:2.4}));
+  }
+  // Texto nunca ocupa a área de outra bolha; se necessário, usa linha-guia.
+  const labelsPlaced:Array<{x:number;y:number;width:number}>=[];
+  const lxMin=px+8,lxMax=px+pw+52,lyMin=py+18,lyMax=py+ph-8;
+  const fits=(x:number,y:number,width:number)=>x>=lxMin&&x+width<=lxMax&&
+    y>=lyMin&&y<=lyMax&&
+    labelsPlaced.every(q=>x+width+6<=q.x||q.x+q.width+6<=x||
+      y+5<=q.y-13||q.y+5<=y-13)&&
+    bubbles.every(q=>{
+      const nearestX=Math.max(x,Math.min(q.x,x+width));
+      const nearestY=Math.max(y-13,Math.min(q.y,y+5));
+      return Math.hypot(q.x-nearestX,q.y-nearestY)>=q.r+3;
+    });
+  for(const b of bubbles){
+    const label=short(b.name,22),width=Math.max(42,label.length*7.5+5);
+    const right=b.x+b.r+10,left=b.x-b.r-10-width;
+    const candidates:Array<[number,number]>=[
+      [right,b.y-9],[left,b.y-9],[right,b.y+22],[left,b.y+22],
+      [right,b.y-32],[left,b.y-32],[right,b.y+42],[left,b.y+42],
+      [right,b.y-53],[left,b.y+63]
+    ];
+    let spot=candidates.find(([x,y])=>fits(x,y,width));
+    if(!spot){
+      const free:Array<[number,number]>=[];
+      for(const x of [lxMin,lxMin+145,lxMin+290]){
+        for(let y=lyMin;y<=lyMax;y+=20)if(fits(x,y,width))free.push([x,y]);
+      }
+      free.sort((a,b)=>Math.abs(a[1]-b.y)-Math.abs(b[1]-b.y)||
+        Math.abs(a[0]-b.x)-Math.abs(b[0]-b.x));
+      spot=free[0];
+    }
+    if(!spot)throw new Error('Rótulo sem espaço livre no painel de frequências.');
+    const [lx,ly]=spot;
+    labelsPlaced.push({x:lx,y:ly,width});
+    if(Math.hypot(lx-b.x,ly-b.y)>b.r+22)a.push(L(b.x,b.y,lx-3,ly-4,'#B5BFC4',1));
     a.push(T(lx,ly,label,13,INK,700));
   }
   a.push(T(605,117,'B · A onda de cada ponto no tempo',21,INK,700),
@@ -550,16 +587,16 @@ export function buildLifenergyV2GroupsGraphic(
   // Fidelidade ao padrão editorial aprovado: dois quadros na primeira
   // linha e um na segunda, com texto integral e hierarquia legível.
   // Não truncar títulos, forças nem pontos de atenção.
-  const w=1100,height=815;
+  const w=1100,height=610;
   const a=frame('Três grupos de padrões organizam a leitura',
     'G1, G2 e G3 representam convergências de sentido entre respostas de vários fractais.',w,height);
   const colors=[TEAL,'#D9A21B','#8E7CC3'];
-  const positions=[[26,89],[564,89],[26,443]];
+  const positions=[[26,86],[564,86],[26,354]];
   const revealedNames=new Set<string>(r.points
     .filter(p=>p.revealed>1e-10).map(p=>p.name));
   for(let i=0;i<Math.min(3,n.groups.length);i++){
     const g=n.groups[i],col=colors[i];
-    const [x,y]=positions[i],width=510,heightCard=344;
+    const [x,y]=positions[i],width=510,heightCard=246;
     const title=g.title.replace(/^G[1-3]\s*[-–—:.]\s*/i,'');
     const relevant=g.points.filter(p=>revealedNames.has(p));
     const names=relevant.length?relevant.join(' · '):'Pontos não confirmados';
@@ -570,15 +607,15 @@ export function buildLifenergyV2GroupsGraphic(
     const fallbackDescriptor='Campo'+(uniqueVortices.length===1?'':'s')+': '+
       (uniqueVortices.map(v=>v==='consigo'?'Consigo':v==='outro'?'Outro':'Todo').join(' + ')||'Não identificado');
     a.push(
-      R(x,y,width,heightCard,'#FFFFFF',11,{stroke:col,strokeWidth:2.5}),
-      R(x,y,width,69,i===0?'#E6F3F1':i===1?'#FFF5DF':'#F0ECF9',10),
-      T(x+18,y+35,'G'+(i+1),26,col,700),
-      ...texts(x+77,y+31,title,38,2,18,INK,20),
-      ...texts(x+18,y+96,names,61,2,15,col,22),
-      T(x+18,y+151,descriptor||fallbackDescriptor,13,GRAY),
-      ...texts(x+18,y+176,g.shortText,54,4,15,INK,17),
-      ...texts(x+18,y+246,'Força: '+g.force,54,3,14,TEAL,17),
-      ...texts(x+18,y+298,'Atenção: '+g.attention,54,3,14,INK,17)
+      R(x,y,width,heightCard,'#FFFFFF',8,{stroke:col,strokeWidth:2}),
+      R(x,y,width,50,i===0?'#E6F3F1':i===1?'#FFF5DF':'#F0ECF9',7),
+      T(x+16,y+32,'G'+(i+1),25,col,700),
+      ...texts(x+68,y+31,title,42,2,18,INK,19),
+      ...texts(x+16,y+74,names,61,2,14,col,19),
+      T(x+16,y+111,short(descriptor||fallbackDescriptor,68),12,GRAY),
+      ...texts(x+16,y+134,g.shortText,54,2,14,INK,17),
+      ...texts(x+16,y+181,'Força: '+g.force,54,2,13,TEAL,17),
+      ...texts(x+16,y+220,'Atenção: '+g.attention,54,2,13,INK,17)
     );
   }
   return canvas(w,height,a);
@@ -591,7 +628,7 @@ export async function renderLifenergyV2Charts(rows:readonly AutomaticFractalRow[
     {id:'c_sankey',title:'Fluxo da energia: medida, pontos, campos e projeção',w:1100,height:645,image:buildLifenergyV2SankeyGraphic(r,rows)},
     {id:'c_barras',title:'Energia diretamente revelada e ressonância',w:1100,height:475,image:buildLifenergyV2BarsGraphic(r)},
     {id:'c_ondas',title:'Frequência e ondas por ponto e por campo',w:1100,height:1170,image:buildLifenergyV2WavesGraphic(r)},
-    {id:'c_grupos',title:'Grupos de padrões',w:1100,height:815,image:buildLifenergyV2GroupsGraphic(n,r,rows)},
+    {id:'c_grupos',title:'Grupos de padrões',w:1100,height:610,image:buildLifenergyV2GroupsGraphic(n,r,rows)},
   ];
   const out:V2Chart[]=[];
   // Sequencial: protege memória e CPU da função serverless.

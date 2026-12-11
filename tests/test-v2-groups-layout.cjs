@@ -34,15 +34,15 @@ function walk(node){
 }
 walk(graphic);
 assert.ok(!texts.some(x=>x.text.includes('…')),'Não truncar frases nos três cartões');
-const tops=[89,89,443],lefts=[26,564,26];
+const tops=[86,86,354],lefts=[26,564,26];
 for(let i=0;i<groups.length;i++){
  const g=groups[i],x=lefts[i],y=tops[i];
- const own=texts.filter(t=>t.x>=x+10&&t.x<=x+510&&t.y>=y&&t.y<=y+344);
+ const own=texts.filter(t=>t.x>=x+10&&t.x<=x+510&&t.y>=y&&t.y<=y+246);
  assert.ok(own.length>6,'Cartão G'+(i+1)+' incompleto');
- for(const t of own)assert.ok(t.y<=y+332,'Texto ultrapassou área segura do cartão G'+(i+1));
+ for(const t of own)assert.ok(t.y<=y+239,'Texto ultrapassou área segura do cartão G'+(i+1));
  for(const [value,start,end] of [
-  [g.shortText,y+176,y+227],['Força: '+g.force,y+246,y+280],
-  ['Atenção: '+g.attention,y+298,y+332]
+  [g.shortText,y+134,y+151],['Força: '+g.force,y+181,y+198],
+  ['Atenção: '+g.attention,y+220,y+237]
  ]){
   const words=own.filter(t=>t.y>=start&&t.y<=end).map(t=>t.text).join(' ').replace(/\s+/g,' ').trim();
   assert.equal(words,value,'Texto integral na faixa do cartão G'+(i+1)+': '+value.slice(0,20));
