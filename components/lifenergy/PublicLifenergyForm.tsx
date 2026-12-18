@@ -40,6 +40,40 @@ type IdentificationState = {
   applicatorName: string;
 };
 
+// LIFENERGY_MATH_V2_TIMING_STAGE1
+type ResponseTimingState = {
+  totalMs: number;
+  focusSince: number | null;
+  inputCount: number;
+  firstInputAt: string | null;
+  lastInputAt: string | null;
+  interrupted: boolean;
+};
+const newResponseTiming = (): ResponseTimingState => ({
+  totalMs: 0, focusSince: null, inputCount: 0, firstInputAt: null, lastInputAt: null, interrupted: false,
+});
+function restoredResponseTiming(value: unknown): ResponseTimingState {
+  const raw = (value ?? {}) as Partial<ResponseTimingState>;
+  return {
+    totalMs: Number.isFinite(raw.totalMs) && (raw.totalMs ?? 0) >= 0 ? Number(raw.totalMs) : 0,
+    focusSince: null,
+    inputCount: Number.isInteger(raw.inputCount) ? Number(raw.inputCount) : 0,
+    firstInputAt: typeof raw.firstInputAt === 'string' ? raw.firstInputAt : null,
+    lastInputAt: typeof raw.lastInputAt === 'string' ? raw.lastInputAt : null,
+    interrupted: Boolean(raw.interrupted || raw.focusSince),
+  };
+}
+function responseTimingMs(record: ResponseTimingState | undefined): number | null {
+  if (!record || !record.inputCount || record.interrupted) return null;
+  const live = record.focusSince ? Math.max(0, Date.now()-record.focusSince) : 0;
+  const duration = Math.ceil(record.totalMs+live);
+  return Math.min(86400000, Math.max(1,duration));
+}
+function responseTimingMeta(record:ResponseTimingState | undefined) {
+  return record ? {first_input_at:record.firstInputAt,last_input_at:record.lastInputAt,
+    input_count:record.inputCount,interrupted:record.interrupted} : null;
+}
+
 type FractalState = {
   copiedActivity: string;
   response1: string;
@@ -51,6 +85,9 @@ type FractalState = {
   finalFeeling: string;
   highest: number | null;
   lowest: number | null;
+  timing1: ResponseTimingState;
+  timing2: ResponseTimingState;
+  timing3: ResponseTimingState;
 };
 
 const STAGES_PER_FRACTAL = 8;
@@ -150,6 +187,9 @@ function emptyFractalState(): FractalState {
     finalFeeling: "",
     highest: null,
     lowest: null,
+    timing1: newResponseTiming(),
+    timing2: newResponseTiming(),
+    timing3: newResponseTiming(),
   };
 }
 
@@ -326,7 +366,12 @@ export function PublicLifenergyForm({
             state: parsed.identity.state ?? restoredNaturalidade.state ?? current.state,
           }));
         }
-        if (Array.isArray(parsed?.fractalStates)) setFractalStates(parsed.fractalStates);
+        if (Array.isArray(parsed?.fractalStates)) setFractalStates(parsed.fractalStates.map((state: FractalState) => ({
+          ...emptyFractalState(), ...state,
+          timing1: restoredResponseTiming(state.timing1),
+          timing2: restoredResponseTiming(state.timing2),
+          timing3: restoredResponseTiming(state.timing3),
+        })));
         if (typeof parsed?.step === "number") setStep(Math.max(1, Math.min(totalSteps, parsed.step)));
       }
     } catch {
@@ -343,6 +388,22 @@ export function PublicLifenergyForm({
       JSON.stringify({ step, identity, fractalStates })
     );
   }, [draftStorageKey, step, identity, fractalStates, isSubmitting]);
+
+  useEffect(() => {
+    const markInterruption = () => {
+      if(document.visibilityState !== 'hidden')return;
+      const now=Date.now();
+      setFractalStates(items=>items.map(item=>{
+        const stopped=(t:ResponseTimingState):ResponseTimingState=> t.focusSince===null ? t :
+          {...t,totalMs:t.totalMs+Math.max(0,now-t.focusSince),focusSince:null,interrupted:true};
+        return {...item,timing1:stopped(item.timing1??newResponseTiming()),
+          timing2:stopped(item.timing2??newResponseTiming()),
+          timing3:stopped(item.timing3??newResponseTiming())};
+      }));
+    };
+    document.addEventListener('visibilitychange',markInterruption);
+    return () => document.removeEventListener('visibilitychange',markInterruption);
+  }, []);
 
   useEffect(() => {
     const warnBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -405,9 +466,48 @@ export function PublicLifenergyForm({
       response_3: state.response3,
       hierarchy_3: map[3],
       justification_3: state.justification3,
+      response_1_duration_ms: responseTimingMs(state.timing1),
+      response_2_duration_ms: responseTimingMs(state.timing2),
+      response_3_duration_ms: responseTimingMs(state.timing3),
+      timing_capture_version: 'focus_elapsed_v1',
+      response_timing_metadata: {
+        first: responseTimingMeta(state.timing1),
+        second: responseTimingMeta(state.timing2),
+        third: responseTimingMeta(state.timing3),
+        capture: 'client_focus_time',
+      },
       final_feeling: state.finalFeeling,
     };
   });
+
+  // LIFENERGY_MATH_V2_TIMING_STAGE1
+  function updateResponse(fractalIndex:number, responseIndex:number, value:string, now:number) {
+    const key=responseIndex===1?'response1':responseIndex===2?'response2':'response3';
+    const timingKey=responseIndex===1?'timing1':responseIndex===2?'timing2':'timing3';
+    setFractalStates(items=>items.map((item,i)=>{
+      if(i!==fractalIndex)return item;
+      const prev=item[timingKey] ?? newResponseTiming();
+      return {...item,[key]:value,[timingKey]:{...prev,focusSince:prev.focusSince??now,
+        inputCount:prev.inputCount+1,
+        firstInputAt:prev.firstInputAt??new Date(now).toISOString(),
+        lastInputAt:new Date(now).toISOString()}};
+    }));
+  }
+  function responseFocus(fractalIndex:number, responseIndex:number, now:number) {
+    const key=responseIndex===1?'timing1':responseIndex===2?'timing2':'timing3';
+    setFractalStates(items=>items.map((item,i)=>i===fractalIndex?{
+      ...item,[key]:{...(item[key]??newResponseTiming()),focusSince:item[key]?.focusSince??now}
+    }:item));
+  }
+  function responseBlur(fractalIndex:number, responseIndex:number, now:number) {
+    const key=responseIndex===1?'timing1':responseIndex===2?'timing2':'timing3';
+    setFractalStates(items=>items.map((item,i)=>{
+      if(i!==fractalIndex)return item;
+      const prev=item[key]??newResponseTiming();
+      if(prev.focusSince===null)return item;
+      return {...item,[key]:{...prev,totalMs:prev.totalMs+Math.max(0,now-prev.focusSince),focusSince:null}};
+    }));
+  }
 
   function updateIdentity<K extends keyof IdentificationState>(
     field: K,
@@ -842,13 +942,9 @@ export function PublicLifenergyForm({
                   <span className={labelClass()}>{responseLabel(index)} *</span>
                   <textarea
                     value={responseByIndex(currentState, index)}
-                    onChange={(event) =>
-                      updateFractal(
-                        currentFractalIndex,
-                        index === 1 ? "response1" : index === 2 ? "response2" : "response3",
-                        event.target.value
-                      )
-                    }
+                    onFocus={() => responseFocus(currentFractalIndex, index, Date.now())}
+                    onBlur={() => responseBlur(currentFractalIndex, index, Date.now())}
+                    onChange={(event) => updateResponse(currentFractalIndex, index, event.target.value, Date.now())}
                     className={fieldClass("min-h-28")}
                   />
                 </label>
