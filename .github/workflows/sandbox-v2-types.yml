@@ -41,6 +41,8 @@ jobs:
           services/mathV2/registeredCodingSource.ts
           services/mathV2/approved29Data.ts
           services/mathV2/approved29Lookup.ts
+      - name: Verify historical report compatibility
+        run: node tests/test-historical-reports.cjs
       - name: Verify customer-facing report texts
         run: node tests/test-report-customer-text.cjs
       - name: Validate A3 response identifier contract
