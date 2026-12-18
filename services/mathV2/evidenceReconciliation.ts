@@ -49,7 +49,9 @@ function candidateQuote(evidence:string,source:string):Candidate|null{
     for(const t of tokens){
       if(!matches(wanted[i].value,t.value))continue;
       paired.add(i);
-      const current=Math.min(wanted[i].value.length,t.value.length);
+      const current=wanted[i].value===t.value
+        ?100+Math.min(wanted[i].value.length,t.value.length)
+        :Math.min(wanted[i].value.length,t.value.length);
       if(current>strength){strength=current;strongest=t;}
     }
   }
