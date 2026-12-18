@@ -33,4 +33,13 @@ assert found == {"Fractal", "Hierarquia", "Ordem"}, "Títulos de tabelas ausente
 assert "relação consigo" in text and "ressonância" in text, "Explicações não encontradas"
 assert "painel A" in text and "painel B" in text and "painel C" in text, "Guia de frequência incompleto"
 assert "quatro etapas conectadas" in text, "Leitura Sankey não detalhada"
+assert "Assinatura do aplicador" in text, "Campo de assinatura não encontrado no documento"
+assert "Aplicador: Demonstração" in text, "Nome do aplicador não preenchido"
+assert "Data da assinatura" in text and "____ / ____ / ______" in text, "Campo de data ausente"
+assert text.rindex("Assinatura do aplicador") > text.index("10. Perfil e sugestões de melhoria"), "Assinatura não aparece no final"
+assert any(
+    row.find(W + "trPr") is not None and row.find(W + "trPr").find(W + "cantSplit") is not None
+    and "Data da assinatura" in "".join(t.text or "" for t in row.iter(W + "t"))
+    for tbl in tables for row in tbl.findall(W + "tr")
+), "Linha da assinatura pode ser quebrada entre páginas"
 print("DOCX LAYOUT OK: Identificação, Registro, Fractais, Como ler; títulos e gráficos validados.")

@@ -20,6 +20,8 @@ for(const id of ['c_slope','c_circulos','c_sankey','c_barras','c_ondas','c_grupo
  assert.ok(doc.includes("chart('"+id+"')"),'Figura não inserida no DOCX: '+id);
 }
 assert.ok(doc.includes("getOrganizationLogoMedia"),'Logomarca corporativa');
+assert.ok(doc.includes('applicatorSignatureBlock'),'Campo de assinatura e data do aplicador');
+assert.ok(doc.includes('data.response.applicator_name||data.journey.applicator_name'),'Aplicador obtido do registro');
 assert.ok(doc.includes("LIFENERGY_FRACTAL_MATRIX"),'Atividades da matriz');
 assert.ok(doc.includes("V2_COMPETENCIES"),'Dicionário de competências');
 assert.ok(route.includes('loadLifenergyV1ReportData'),'Autenticação/organização existente');

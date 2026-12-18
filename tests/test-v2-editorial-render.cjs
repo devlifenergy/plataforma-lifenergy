@@ -74,7 +74,7 @@ const data={
  response:{full_name:'Pessoa de demonstração',cpf:'—',email:'—',birth_date:'2000-01-01',
    naturalidade:'—',participation_objective:'Validação estrutural',
    application_date:'2026-12-09',application_type:'aplicacao_assistida',
-   activity_choice:'aplicador',applicator_name:'Demonstração'}
+   activity_choice:'aplicador',applicator_name:null}
 };
 (async()=>{
   const charts=await renderLifenergyV2Charts(rows,result,narrative);

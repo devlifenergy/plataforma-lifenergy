@@ -82,6 +82,39 @@ function table(rows:string[][],widths:number[],head=true):string{
     '<w:left w:w="95" w:type="dxa"/><w:right w:w="95" w:type="dxa"/></w:tblCellMar>'+
     '</w:tblPr><w:tblGrid>'+grid+'</w:tblGrid>'+trs+'</w:tbl>';
 }
+
+/**
+ * Campo canônico ao final do Relatório Lifenergy.
+ * Data em branco para assinatura manual; a data de aplicação já consta do registro.
+ * Mantém a linha inteira na mesma página e nunca utiliza IA para identificar o aplicador.
+ */
+function applicatorSignatureBlock(applicatorName:string):string{
+  const applicator=raw(applicatorName)||'Não informado';
+  const paragraph=(value:string,opt:{bold?:boolean;color?:string;before?:number;after?:number}={})=>
+    '<w:p><w:pPr><w:spacing w:before="'+(opt.before??0)+'" w:after="'+(opt.after??90)+'"/>'+
+    '<w:keepLines/></w:pPr>'+textRun(value,{bold:opt.bold,color:opt.color})+'</w:p>';
+  const signatureCell=(width:number,captionText:string,field:string,detail:string):string=>
+    '<w:tc><w:tcPr><w:tcW w:w="'+width+'" w:type="dxa"/><w:shd w:fill="F6FAFA"/>'+
+    '<w:vAlign w:val="center"/></w:tcPr>'+
+    paragraph(captionText,{bold:true,color:TEAL,after:150})+
+    paragraph(field,{after:110})+
+    paragraph(detail,{color:GRAY,after:20})+'</w:tc>';
+  return '<w:p><w:pPr><w:spacing w:before="310" w:after="120"/><w:keepNext/></w:pPr>'+
+      textRun('Assinatura do aplicador',{bold:true,color:TEAL})+'</w:p>'+
+    '<w:tbl><w:tblPr><w:tblW w:w="9500" w:type="dxa"/><w:tblLayout w:type="fixed"/>'+
+    '<w:tblBorders>'+
+    ['top','bottom','left','right','insideV'].map(edge=>
+      '<w:'+edge+' w:val="single" w:sz="4" w:color="CEDDDD"/>').join('')+
+    '</w:tblBorders><w:tblCellMar><w:top w:w="130" w:type="dxa"/>'+
+    '<w:bottom w:w="130" w:type="dxa"/><w:left w:w="145" w:type="dxa"/>'+
+    '<w:right w:w="145" w:type="dxa"/></w:tblCellMar></w:tblPr>'+
+    '<w:tblGrid><w:gridCol w:w="6000"/><w:gridCol w:w="3500"/></w:tblGrid>'+
+    '<w:tr><w:trPr><w:cantSplit/></w:trPr>'+
+    signatureCell(6000,'Assinatura','_____________________________________','Aplicador: '+applicator)+
+    signatureCell(3500,'Data da assinatura','____ / ____ / ______','')+
+    '</w:tr></w:tbl>';
+}
+
 function image(chart:V2Chart,index:number):string{
   const cx=5943600,cy=Math.round(cx*chart.height/chart.width);
   const rid='rIdChart'+(index+1),id=index+20;
@@ -289,6 +322,8 @@ function documentBody(
   add(table(competencies,[1250,2050,1200,2300,2700]),h2('Sugestões de melhoria'));
   n.improvements.forEach((text,i)=>add(rich(String(i+1)+'.',text)));
   add(para(n.finalParagraph));
+  // A identificação é obtida do registro de aplicação, nunca inferida pela IA.
+  add(applicatorSignatureBlock(data.response.applicator_name||data.journey.applicator_name||'Não informado'));
   return parts.join('');
 }
 
