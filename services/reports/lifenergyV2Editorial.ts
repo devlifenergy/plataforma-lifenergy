@@ -288,8 +288,7 @@ function documentBody(
   }
   add(table(competencies,[1250,2050,1200,2300,2700]),h2('Sugestões de melhoria'));
   n.improvements.forEach((text,i)=>add(rich(String(i+1)+'.',text)));
-  add(para(n.finalParagraph),small('Leitura Lifenergy V2 · Interpretação OpenAI '+String(model.split(' / ').pop()||'')+
-    ' · Tempos medidos · '+provenance+'. Os cálculos dependem dos pontos codificados e não são modificados pela redação.'));
+  add(para(n.finalParagraph));
   return parts.join('');
 }
 

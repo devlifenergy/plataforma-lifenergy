@@ -1,11 +1,16 @@
 /**
  * Relatório Lifenergy V2 no fluxo autenticado existente.
- * NÃO libera acesso público, NÃO salva documento e NÃO modifica V1.
+ * NÃO libera acesso público. Salva uma única versão canônica V2 e preserva V1.
  * Cálculo matemático: serviços originais mathV2/core e automaticCodingEngine.
  * Chamada OpenAI: classificador existente, exclusivamente servidor.
  * Restrição adicional: Supabase Sandbox; jamais utilizar no banco de produção.
  */
 import { NextResponse } from 'next/server';
+import { assertLicenseAvailable } from '@/services/licensing/licenseGuard';
+import {
+ V2_REPORT_VERSION,findArchivedRecord,loadArchivedDocx,docxDownload,
+ claimGenerationLock,releaseGenerationLock,archiveGeneratedDocx
+} from '@/services/reports/lifenergyReportArchive';
 import { createAdminClient } from '@/lib/supabaseAdmin';
 import { loadLifenergyV1ReportData } from '@/services/reports/lifenergyV1Data';
 import { classifyFormAutomatically } from '@/services/mathV2/automaticCodingOpenAI';
@@ -96,6 +101,15 @@ export async function POST(request:Request, context:Context){
     }
 
     const admin=createAdminClient();
+    const existing=await findArchivedRecord(admin,data.organization.id,responseId,V2_REPORT_VERSION);
+    if(existing)return docxDownload(await loadArchivedDocx(admin,existing),existing.file_name||'Relatorio_Lifenergy_V2.docx');
+    await assertLicenseAvailable({organizationId:data.organization.id,kind:'individual_report',responseId});
+    const locked=await claimGenerationLock(admin,data.organization.id,responseId,V2_REPORT_VERSION);
+    if(!locked)return fail('O relatório já está sendo gerado. Aguarde o término e tente baixar novamente.',409);
+    try {
+    // Reconsulta após adquirir o lock: uma geração concluída nunca é sobrescrita.
+    const afterLock=await findArchivedRecord(admin,data.organization.id,responseId,V2_REPORT_VERSION);
+    if(afterLock)return docxDownload(await loadArchivedDocx(admin,afterLock),afterLock.file_name||'Relatorio_Lifenergy_V2.docx');
     const {data:raw,error}=await admin.from('journey_response_fractals')
       .select('position,vortex,connection_point,fractal_code,presented_activity,response_1,response_2,response_3,justification_1,justification_2,justification_3,hierarchy_1,hierarchy_2,hierarchy_3,response_1_duration_ms,response_2_duration_ms,response_3_duration_ms,timing_capture_version,response_timing_metadata')
       .eq('journey_response_id',responseId).order('position',{ascending:true});
@@ -115,7 +129,7 @@ export async function POST(request:Request, context:Context){
     // Pré-auditoria evita qualquer cobrança da OpenAI para respostas sem tempos reais.
     const preflight=auditMeasuredTiming(rows);
     if(!preflight.canAnalyzeMeasuredTiming){
-      return fail('Relatório V2 indisponível: esta aplicação não possui tempos reais íntegros para todas as respostas. O relatório V1 continua disponível.',422);
+      return fail('Relatório V2 indisponível: esta aplicação não possui tempos reais íntegros para todas as respostas. Verifique a integridade dos tempos medidos.',422);
     }
 
     // Respeita a codificacao ja gravada nesta aplicacao autenticada.
@@ -193,13 +207,21 @@ export async function POST(request:Request, context:Context){
       data,rows,prepared.result,prepared.automaticGate,narrative,charts,
       model+originDetail+' / '+editorialModel,codingOrigin);
     const filename=buildLifenergyV2ReportFileName(data);
-    return new Response(docx as unknown as BodyInit,{
-      status:200,
-      headers:{...headersNoStore,
-        'Content-Type':'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'Content-Disposition':filenameHeader(filename),
+    await archiveGeneratedDocx({
+      admin,data,version:V2_REPORT_VERSION,filename,bytes:docx,model:editorialModel,
+      sourceSnapshot:{response_id:responseId,journey_code:data.journey.code,application_date:data.response.application_date},
+      generatedContent:{
+        schema_version:'lifenergy_v2_report_canonical_v1',calculation:prepared.result,
+        narrative,fractals:rows,coding_origin:codingOrigin,classification_model:model,
+        editorial_model:editorialModel
       },
+      engineVersion:'math_v2',promptVersion:'lifenergy_v2_editorial_v4',
+      templateVersion:'lifenergy_v2_canonical_20261217'
     });
+    return docxDownload(docx,filename);
+    } finally {
+      await releaseGenerationLock(admin,responseId,V2_REPORT_VERSION);
+    }
   } catch (e) {
     const msg=e instanceof Error?e.message:'Falha inesperada.';
     if(msg.includes('não autenticado')) return fail('Faça login para gerar o relatório.',401);
