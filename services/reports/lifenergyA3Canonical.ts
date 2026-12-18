@@ -21,7 +21,7 @@ const x=(v:unknown)=>String(v??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u0
 const pct=(v:number)=>Number.isFinite(v)?Math.round(v*100)+'%':'—';
 const dt=(v:unknown)=>{const s=clean(v);const m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'/'+m[2]+'/'+m[1]:s||'—';};
 const run=(s:unknown,bold=false,color=COLORS.ink,size=18)=>
- '<w:r><w:rPr>'+(bold?'<w:b/>':'')+'<w:color w:val="'+color+'"/><w:sz w:val="'+size+'"/></w:rPr><w:t xml:space="preserve">'+x(s)+'</w:t></w:r>';
+ '<w:r><w:rPr>'+(bold?'<w:b/>':'')+'<w:color w:val="'+color+'"/><w:sz w:val="'+size+'"/></w:rPr>'+x(s).split(/\\r?\\n/).map((line,i)=>(i?'<w:br/>':'')+'<w:t xml:space="preserve">'+line+'</w:t>').join('')+'</w:r>';
 function p(s:unknown,opt?:{bold?:boolean;color?:string;size?:number;before?:number;after?:number;justify?:boolean;center?:boolean;keep?:boolean}){
  const o=opt||{};
  return '<w:p><w:pPr><w:spacing w:before="'+(o.before??0)+'" w:after="'+(o.after??75)+'" w:line="245" w:lineRule="auto"/>'+
@@ -73,7 +73,7 @@ export function buildLifenergyA3CanonicalDocx(data:LifenergyV1ReportData,
  const w=15200;
  const blocks:string[]=[];
  const add=(...v:string[])=>blocks.push(...v);
- add(tbl([[{text:logo?'':'LIFENERGY DIGITAL',bold:true,color:COLORS.teal,size:21},
+ add(tbl([[{text:logo?'__LOGO_PLACEHOLDER__':'LIFENERGY DIGITAL',bold:true,color:COLORS.teal,size:21},
  {text:'Relatório Executivo Lifenergy A3',bold:true,color:COLORS.teal,size:29}]],[3300,11900]));
  // Identificação sem reproduzir informações pessoais desnecessárias.
  add(tbl([[{text:'PESSOA AVALIADA\n'+clean(data.response.full_name),bg:COLORS.light,bold:true},
@@ -194,18 +194,16 @@ export function buildLifenergyA3CanonicalDocx(data:LifenergyV1ReportData,
  const entries:Array<{name:string;data:string|Buffer}>=[
   {name:'[Content_Types].xml',data:ct},{name:'_rels/.rels',data:rootRels},
   {name:'word/_rels/document.xml.rels',data:documentRels},
-  {name:'word/document.xml',data:documentXml.replace(
-    logo?'<w:tc><w:tcPr><w:tcW w:w="3300"':'<no-logo-placeholder>',
-    logo?'<w:tc><w:tcPr><w:tcW w:w="3300"':'<no-logo-placeholder>'
-  )}
+  {name:'word/document.xml',data:documentXml}
  ];
  if(logo){
    // Substitui apenas o conteúdo da primeira célula do cabeçalho pela imagem,
    // sem modificar o restante das quatro seções.
    const index=entries.findIndex(v=>v.name==='word/document.xml');
    let xml=entries[index].data as string;
-   const firstP='<w:p><w:pPr><w:spacing w:before="0" w:after="75" w:line="245" w:lineRule="auto"/></w:pPr>'+run('',false,COLORS.ink,18)+'</w:p>';
-   xml=xml.replace(firstP,logoXml());
+   const logoParagraph=/<w:p>[\\s\\S]*?__LOGO_PLACEHOLDER__[\\s\\S]*?<\\/w:p>/;
+   if(!logoParagraph.test(xml))throw new Error('Cabeçalho canônico A3 sem ponto de inserção da logomarca.');
+   xml=xml.replace(logoParagraph,logoXml());
    entries[index]={name:'word/document.xml',data:xml};
    entries.push({name:'word/media/company_logo.'+logo.extension,data:logo.buffer});
  }
