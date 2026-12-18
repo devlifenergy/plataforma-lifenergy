@@ -34,6 +34,7 @@ jobs:
           --outDir .build/editorial-check --rootDir .
           services/reports/lifenergyV2Editorial.ts
           services/reports/lifenergyA3Canonical.ts
+          services/reports/a3V10Infographics.tsx
           services/reports/lifenergyV2Charts.tsx
           services/reports/lifenergyV2Narrative.ts
           services/reports/lifenergyV2Groups.ts

@@ -38,7 +38,7 @@ export default async function RelatorioRelacionalPage() {
       if (report.report_version === 'lifenergy_v2_canonico_20261217' &&
           !generatedV2ByResponse.has(report.journey_response_id))
         generatedV2ByResponse.set(report.journey_response_id,report);
-      if (report.report_version === 'lifenergy_a3_canonico_v10_20261217' &&
+      if (report.report_version === 'lifenergy_a3_canonico_v10_fiel_20261218' &&
           !generatedA3ByResponse.has(report.journey_response_id))
         generatedA3ByResponse.set(report.journey_response_id,report);
     }

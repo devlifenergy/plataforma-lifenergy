@@ -6,7 +6,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { createAdminClient } from '@/lib/supabaseAdmin';
 
 export const V2_REPORT_VERSION = 'lifenergy_v2_canonico_20261217';
-export const A3_REPORT_VERSION = 'lifenergy_a3_canonico_v10_20261217';
+export const A3_REPORT_VERSION = 'lifenergy_a3_canonico_v10_fiel_20261218';
 export const REPORT_ARCHIVE_BUCKET = 'lifenergy-report-archives';
 type Admin = ReturnType<typeof createAdminClient>;
 export type ArchivedRecord = {

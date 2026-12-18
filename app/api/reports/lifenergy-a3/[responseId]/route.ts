@@ -60,14 +60,14 @@ export async function POST(request:Request,context:Context){
    const existing=await findArchivedRecord(admin,data.organization.id,responseId,A3_REPORT_VERSION);
    if(existing)return docxDownload(await loadArchivedDocx(admin,existing),existing.file_name||'Relatorio_Executivo_Lifenergy_A3.docx');
    const v2content=v2.generated_content_json;
-   const bytes=buildLifenergyA3CanonicalDocx(data,v2content.fractals,
+   const bytes=await buildLifenergyA3CanonicalDocx(data,v2content.fractals,
      v2content.calculation,v2content.narrative);
    const fileName='Relatorio_Executivo_Lifenergy_A3_'+
      String(data.journey.code||'Avaliacao').replace(/[^a-zA-Z0-9_-]/g,'_')+'.docx';
    await archiveGeneratedDocx({
     admin,data,version:A3_REPORT_VERSION,filename:fileName,bytes,
     model:'Lifenergy A3, síntese canônica V2',sourceSnapshot:{v2_report_id:v2.id,v2_version:V2_REPORT_VERSION},
-    generatedContent:{schema_version:'lifenergy_a3_canonico_v10',source_report_id:v2.id,
+    generatedContent:{schema_version:'lifenergy_a3_v10_aprovado_fiel',source_report_id:v2.id,
      source_report_version:V2_REPORT_VERSION,template_version:A3_CANONICAL_TEMPLATE_VERSION},
     engineVersion:'math_v2_reutilizado',promptVersion:'sem_nova_ia',
     templateVersion:A3_CANONICAL_TEMPLATE_VERSION
