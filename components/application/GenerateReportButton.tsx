@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { useRouter } from "next/navigation";
 
 type GenerateReportButtonProps = {
   responseId: string;
@@ -97,6 +98,7 @@ export function GenerateReportButton({
   label = "Gerar relatório",
   modelVersion = "v1",
 }: GenerateReportButtonProps) {
+  const router = useRouter();
   const [activeAction, setActiveAction] = useState<"generate" | "regenerate" | null>(
     null
   );
@@ -146,6 +148,7 @@ export function GenerateReportButton({
 
       window.setTimeout(() => {
         startBrowserDownload(report);
+        router.refresh(); // Atualiza "Gerar" para "Baixar" quando o servidor arquiva o documento.
         window.setTimeout(() => setMessage(null), 2200);
       }, 0);
     } catch (error) {
