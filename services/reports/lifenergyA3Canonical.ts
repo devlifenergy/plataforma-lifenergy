@@ -98,38 +98,57 @@ export function buildLifenergyA3CanonicalDocx(data:LifenergyV1ReportData,
  add(p(first||trunc(n.logicalSynthesis,550),{justify:true,before:85,after:95}),
      p(second,{justify:true,after:95}),
      p(third,{justify:true,after:90}));
- add(p('COMPOSIÇÃO DA ENERGIA POR VÓRTICE',{bold:true,color:COLORS.teal,size:17,before:45,after:30}));
+ add(p('COMPOSIÇÃO DA ENERGIA POR VÓRTICE',{bold:true,color:COLORS.teal,size:18,before:85,after:20}));
+ add(p('Percentuais do modelo V2 · energia total, parcela revelada e projeção por ressonância.',{size:14,color:COLORS.gray,after:45}));
+ const vortic=[
+  {k:'consigo',name:'RELAÇÃO CONSIGO',color:COLORS.tiffany},
+  {k:'outro',name:'RELAÇÃO COM O OUTRO',color:COLORS.orange},
+  {k:'todo',name:'RELAÇÃO COM O TODO',color:COLORS.lilac},
+ ] as const;
+ const bar=(v:number)=>'━'.repeat(Math.max(1,Math.round(v*24)))+'┄'.repeat(Math.max(0,24-Math.round(v*24)));
+ add(tbl(vortic.map(v=>[
+   {text:v.name,bold:true,size:17,color:COLORS.dark,bg:'F8FBFB'},
+   {text:bar(result.aggregates.vortex[v.k].totalPct),bold:true,size:19,color:v.color,bg:'F8FBFB'},
+   {text:pct(result.aggregates.vortex[v.k].totalPct),bold:true,size:20,color:COLORS.dark,bg:'F8FBFB'},
+   {text:pct(result.aggregates.vortex[v.k].measuredPct)+' revelada',size:15,color:COLORS.gray,bg:'F8FBFB'}
+ ]),[3150,7100,1250,3700]));
+ add(tbl([[{text:pct(result.clarityMean)+'  NITIDEZ',bold:true,size:19,color:COLORS.teal,bg:COLORS.light},
+ {text:pct(result.measuredFraction)+'  ENERGIA REVELADA',bold:true,size:19,color:COLORS.teal,bg:COLORS.light},
+ {text:pct(result.transformationMean)+'  TRANSFORMAÇÃO',bold:true,size:19,color:COLORS.teal,bg:COLORS.light}]],[5000,5100,5100]));
+ add(p('Os totais incluem a energia diretamente revelada nas respostas e a parcela projetada pelo modelo; não representam uma previsão de desenvolvimento.',{
+ color:COLORS.gray,size:14,before:45,after:100}));
+  add(blockHeading('02','COMO OS PADRÕES SE ARTICULAM','INTERPRETAÇÃO / HIPÓTESES'));
+ add(tbl([n.groups.map((g,i)=>({
+ text:'GRUPO DE PADRÕES · '+g.title.toUpperCase()+'\n'+g.points.join(' · '),
+ bg:[COLORS.light,'FFF4EA','F8F2FD'][i],bold:true,color:COLORS.dark,size:16
+ }))],[5100,5100,5000]));
  add(tbl([
- [{text:'RELAÇÃO CONSIGO',bg:COLORS.tiffany,color:COLORS.dark,bold:true},
-  {text:'RELAÇÃO COM O OUTRO',bg:COLORS.orange,color:COLORS.dark,bold:true},
-  {text:'RELAÇÃO COM O TODO',bg:COLORS.lilac,color:COLORS.dark,bold:true}],
- [{text:pct(result.aggregates.vortex.consigo.totalPct),bg:'F1FBFA',size:31,bold:true,color:COLORS.dark},
-  {text:pct(result.aggregates.vortex.outro.totalPct),bg:'FFF4EA',size:31,bold:true,color:COLORS.dark},
-  {text:pct(result.aggregates.vortex.todo.totalPct),bg:'F8F2FD',size:31,bold:true,color:COLORS.dark}]
+ [{text:'O QUE AS RESPOSTAS MOSTRAM',bg:COLORS.teal,color:'FFFFFF',bold:true,size:15},
+  {text:'O QUE ESSE PADRÃO PODE INDICAR',bg:COLORS.teal,color:'FFFFFF',bold:true,size:15},
+  {text:'OPORTUNIDADES',bg:COLORS.teal,color:'FFFFFF',bold:true,size:15}],
+ ...n.groups.map((g,i)=>[
+  {text:trunc(g.shortText||g.analysis||g.points.join(', '),148),
+   bg:i%2===0?'F4FAFA':'FFFFFF',size:16},
+  {text:trunc(g.force,145),bg:i%2===0?'F4FAFA':'FFFFFF',size:16},
+  {text:trunc(g.attention,150),bg:i%2===0?'E6F7F4':'FFF9F1',size:16}
+ ])
  ],[5100,5100,5000]));
- add(p('Os campos representam a organização atual da energia no modelo. Os valores não antecipam resultados futuros.',
- {size:15,color:COLORS.gray,before:30,after:65}));
- add(blockHeading('02','COMO OS PADRÕES SE ARTICULAM','INTERPRETAÇÃO / HIPÓTESES'));
- add(tbl([
- n.groups.map((g,i)=>({text:g.title.toUpperCase()+'\n'+g.points.join(' · '),bg:[COLORS.light,'FFF4EA','F8F2FD'][i],
-   bold:true,color:COLORS.dark,size:17})),
- n.groups.map(g=>({text:'RECURSOS\n'+trunc(g.force,140),size:16})),
- n.groups.map(g=>({text:'OPORTUNIDADES\n'+trunc(g.attention,155),size:16}))
- ],[5100,5100,5000]));
- add(p('Hipótese integradora. '+trunc(n.logicalSynthesis,360)+
+  add(p('Hipótese integradora. '+trunc(n.logicalSynthesis,360)+
  ' Esta leitura orienta reflexão, não constitui diagnóstico clínico.',{
  justify:true,before:85,after:115}));
  add(blockHeading('03','MOVIMENTOS DE DESENVOLVIMENTO','CICLO 4D · EVOLUÇÃO PESSOAL'));
+ add(p('CICLO LIFENERGY 4D  ·  DA LEITURA DO MOMENTO À INTEGRAÇÃO DE NOVAS PRÁTICAS',{
+ bold:true,color:COLORS.teal,size:16,before:95,after:30}));
  const d4=[
- {n:'D1 · DIAGNOSTICAR',description:'Reconhecer o momento avaliado e os recursos em evidência.',c:COLORS.tiffany},
- {n:'D2 · DECODIFICAR',description:'Compreender como os padrões se conectam e se repetem.',c:COLORS.lilac},
- {n:'D3 · DESENVOLVER',description:'Experimentar práticas coerentes com as oportunidades.',c:COLORS.orange},
- {n:'D4 · DURABILIZAR',description:'Consolidar aprendizados e revisar novas evidências.',c:'C4EEEB'}
+ {n:'D1 · DIAGNOSTICAR  →',description:'ONDE ESTÁ\nRecursos, vínculos, desafios e escolhas que caracterizam o momento avaliado.',c:COLORS.tiffany},
+ {n:'D2 · DECODIFICAR  →',description:'O QUE COMPREENDER\nConvergências, tensões e padrões que organizam as escolhas.',c:COLORS.lilac},
+ {n:'D3 · DESENVOLVER  →',description:'O QUE EXPERIMENTAR\nPráticas pessoais, diálogo e novas possibilidades de contribuição.',c:COLORS.orange},
+ {n:'D4 · DURABILIZAR  ↺',description:'ONDE PODE CHEGAR\nAutonomia sustentada, escolhas conscientes e vínculos recíprocos.',c:'C4EEEB'}
  ];
- add(tbl([d4.map(v=>({text:v.n,bold:true,bg:v.c,size:16,color:COLORS.dark})),
+  add(tbl([d4.map(v=>({text:v.n,bold:true,bg:v.c,size:16,color:COLORS.dark})),
  d4.map(v=>({text:v.description,bg:'F8FBFB',size:16}))],[3800,3800,3800,3800]));
- add(p('O Ciclo 4D articula leitura, prática e continuidade. Novas evidências orientam a revisão sem prometer resultados.',
- {color:COLORS.gray,size:15,before:100,after:135}));
+ add(p('D4 → D1: revisitar a experiência e recomeçar o ciclo com novas evidências. A evolução é orientadora, não uma previsão de resultados.',
+ {color:COLORS.gray,size:15,center:true,before:105,after:150}));
  add(tbl([
  [{text:'PONTOS DE CONEXÃO',bg:COLORS.teal,color:'FFFFFF',bold:true,size:15},
  {text:'DESENVOLVER · PRÁTICAS INICIAIS',bg:COLORS.teal,color:'FFFFFF',bold:true,size:15},
@@ -143,19 +162,45 @@ export function buildLifenergyA3CanonicalDocx(data:LifenergyV1ReportData,
  add(p('Horizonte possível: ampliar autonomia, experimentação consistente e reciprocidade em vínculos e escolhas.',
  {color:COLORS.gray,size:16,before:95,after:110}));
  add(blockHeading('04','TRILHA DE DESENVOLVIMENTO','PLANO DE AÇÃO PESSOAL'));
- add(p('A trilha converte as oportunidades anteriores em práticas observáveis. Cada novo ponto é proposto como caminho complementar aos recursos já demonstrados, e não como deficiência ou correção da pessoa avaliada.',
- {justify:true,before:90,after:125}));
  const opp=[n.groups[2]?.attention,n.groups[1]?.attention,n.groups[0]?.attention];
- add(tbl([
+ const names=result.trail.slice(0,3).map(t=>clean(t.pointName||''));
+ const details=names.map((pt,i)=>{
+ const point=pt.toLocaleLowerCase('pt-BR');
+ if(point.includes('parceir'))return {
+  practice:'Dialogar sobre responsabilidades e buscar colaboração para uma iniciativa pessoal.',
+  durable:'Manter acordos de reciprocidade e repartir tarefas quando possível.',
+  evidence:'Acordos conversados; apoio compartilhado e autonomia percebida.'
+ };
+ if(point.includes('intelectual'))return {
+  practice:'Experimentar uma ideia com critérios escritos; registrar erros, acertos e aprendizados.',
+  durable:'Revisar decisões e compartilhar o conhecimento adquirido com alguém.',
+  evidence:'Experimento documentado; decisão fundamentada e aprendizagem compartilhada.'
+ };
+ if(point.includes('institucional'))return {
+  practice:'Reconhecer grupos ou iniciativas de interesse e formas de contribuição pessoal.',
+  durable:'Participar de uma ação coletiva viável, respeitando limites e autocuidado.',
+  evidence:'Contribuição realizada; presença sustentável e limites preservados.'
+ };
+ return {
+  practice:trunc(n.improvements[i]||opp[i]||'Experimentar nova prática.',155),
+  durable:trunc(n.improvements[i+3]||'Revisitar os aprendizados.',145),
+  evidence:trunc(opp[i]||'Registro de decisões e mudanças observadas.',150)
+ };
+ });
+ add(p('A Trilha de Desenvolvimento traduz as oportunidades do item 2 em três movimentos complementares. '+
+ names.map((pt,i)=>pt+' associa-se à oportunidade “'+trunc(opp[i]||'Ampliar repertórios de ação.',80)+'”').join('; ')+
+ '. A sequência valoriza recursos atuais e abre possibilidades de contribuição e escolhas mais conscientes.',{
+ justify:true,before:95,after:125}));
+  add(tbl([
  [{text:'PONTO DE CONEXÃO',bg:COLORS.teal,color:'FFFFFF',bold:true,size:15},
   {text:'PRÁTICA PESSOAL · D3',bg:COLORS.teal,color:'FFFFFF',bold:true,size:15},
   {text:'CONTINUIDADE · D4',bg:COLORS.teal,color:'FFFFFF',bold:true,size:15},
   {text:'EVIDÊNCIA DE EVOLUÇÃO',bg:COLORS.teal,color:'FFFFFF',bold:true,size:15}],
  ...result.trail.slice(0,3).map((t,i)=>[
-  {text:clean(t.pointName)||'A desenvolver',bold:true,size:16},
-  {text:trunc(n.improvements[i]||opp[i]||'Experimentar uma prática alinhada à oportunidade.',135),size:16},
-  {text:trunc(n.improvements[i+3]||'Revisar a prática com novos registros.',135),size:16},
-  {text:trunc(opp[i]||'Registro de aprendizagem e revisão das escolhas.',135),size:16}
+  {text:clean(t.pointName)||'A desenvolver',bold:true,size:17},
+  {text:details[i]?.practice||'Definir uma prática pessoal.',size:16},
+  {text:details[i]?.durable||'Consolidar aprendizagem.',size:16},
+  {text:details[i]?.evidence||'Registrar evolução.',size:16}
  ])
  ],[2450,4550,4350,3850]));
  add(p('QUESTÃO PARA REVISITAR NO PRÓXIMO CICLO 4D: O que se transformou nas escolhas, nos vínculos e na forma de contribuir?',{
