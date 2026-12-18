@@ -99,14 +99,25 @@ async function groups(n:V2EditorialNarrative):Promise<Buffer>{
  return render(A3_V10_BG_2,2500,510,overlays);
 }
 async function fourD(n:V2EditorialNarrative):Promise<Buffer>{
+ const summarize=(v:string)=>{
+  const clean=String(v||'').replace(/\s+/g,' ').trim();
+  const sentence=clean.match(/^.{12,105}?[.!?](?:\s|$)/);
+  return sentence?sentence[0].trim():cutoff(clean,100);
+ };
  const texts=[
-  cutoff(n.patternsSummary||n.fieldsVertices,126),
-  cutoff(n.centralMovement||n.logicalSynthesis,123),
-  cutoff(n.improvements.slice(0,2).join(' '),115),
-  cutoff(n.developmentDirection||n.growthPoint,118)
+  summarize(n.patternsSummary||n.fieldsVertices),
+  summarize(n.centralMovement||n.logicalSynthesis),
+  summarize(n.improvements[0]||n.groups[2]?.attention||''),
+  summarize(n.developmentDirection||n.growthPoint)
  ];
  const xs=[77,693,1306,1922];
- const over=texts.map((t,i)=>txt(t,xs[i],267,516,129,26,colors.ink));
+ const headings=['ONDE ESTÁ','O QUE COMPREENDER','O QUE EXPERIMENTAR','ONDE PODE CHEGAR'];
+ const headingColors=['#087B83','#417F92','#BF8B37','#0C9C9B'];
+ const over:ReturnType<typeof h>[]=[];
+ texts.forEach((t,i)=>{
+   over.push(txt(headings[i],xs[i],239,516,31,23,headingColors[i],700));
+   over.push(txt(t,xs[i],275,516,122,25,colors.ink));
+ });
  return render(A3_V10_BG_3,2500,525,over);
 }
 /** Os cálculos permanecem exclusivos do motor homologado V2. Sem IA. */
