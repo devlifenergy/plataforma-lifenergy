@@ -80,20 +80,20 @@ export default async function RelatorioRelacionalPage() {
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#00838F]">{item.code}</p>
                       <h3 className="mt-1 text-lg font-bold text-[#173A40]">{item.participant_name}</h3>
-                      <p className="mt-1 text-sm text-slate-500">{storedV2 ? "Relatório Lifenergy V2 arquivado" : "Novo relatório V2 disponível para geração"}</p>
+                      <p className="mt-1 text-sm text-slate-500">{storedV2 ? "Relatório Lifenergy disponível para download" : "Relatório Lifenergy disponível para geração"}</p>
                     </div>
                     <div className="flex flex-wrap items-start gap-3">
                       <GenerateReportButton
                         responseId={responseId}
                         modelVersion="v2"
                         label={storedV2 ? "Baixar Relatório Lifenergy" : "Gerar Relatório Lifenergy"}
-                        disabledReason={noLicense ? "Sem licenças disponíveis para um novo relatório." : null}
+                        disabledReason={noLicense ? "Sem licenças disponíveis para gerar o relatório." : null}
                       />
                       <GenerateReportButton
                         responseId={responseId}
                         modelVersion="a3"
                         label={storedA3 ? "Baixar Relatório Executivo Lifenergy" : "Gerar Relatório Executivo Lifenergy"}
-                        disabledReason={!storedV2 ? "Gere primeiro o Relatório Lifenergy V2." : null}
+                        disabledReason={!storedV2 ? "Gere primeiro o Relatório Lifenergy." : null}
                       />
                     </div>
                   </div>

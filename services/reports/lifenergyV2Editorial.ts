@@ -134,7 +134,7 @@ function documentBody(
     : codingOrigin==='registered'
       ? 'Codificação registrada na aplicação (submetida; revisão formal pendente)'
       : 'Codificação automática OpenAI em calibração';
-  add(small('Modelo Matemático Lifenergy V2 · Tempos medidos · '+provenance));
+  add(small('Modelo matemático Lifenergy · Tempos medidos · '+provenance));
   // O relatório abre com identificação, registro e fractais aplicados.
   add(h2('Identificação'),table([
     ['Campo','Dados'],
@@ -378,7 +378,7 @@ function coreProps():string{
     '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '+
     'xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" '+
     'xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'+
-    '<dc:title>Relatório Lifenergy V2 — Modelo 4 V4</dc:title><dc:creator>Lifenergy Digital</dc:creator>'+
+    '<dc:title>Relatório Lifenergy</dc:title><dc:creator>Lifenergy Digital</dc:creator>'+
     '<dcterms:created xsi:type="dcterms:W3CDTF">'+now+'</dcterms:created>'+
     '<dcterms:modified xsi:type="dcterms:W3CDTF">'+now+'</dcterms:modified>'+
     '</cp:coreProperties>';

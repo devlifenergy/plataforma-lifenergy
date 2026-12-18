@@ -99,7 +99,7 @@ export function buildLifenergyA3CanonicalDocx(data:LifenergyV1ReportData,
      p(second,{justify:true,after:95}),
      p(third,{justify:true,after:90}));
  add(p('COMPOSIÇÃO DA ENERGIA POR VÓRTICE',{bold:true,color:COLORS.teal,size:18,before:85,after:20}));
- add(p('Percentuais do modelo V2 · energia total, parcela revelada e projeção por ressonância.',{size:14,color:COLORS.gray,after:45}));
+ add(p('Composição da energia · parcela revelada e projeção por ressonância.',{size:14,color:COLORS.gray,after:45}));
  const vortic=[
   {k:'consigo',name:'RELAÇÃO CONSIGO',color:COLORS.tiffany},
   {k:'outro',name:'RELAÇÃO COM O OUTRO',color:COLORS.orange},
@@ -205,7 +205,7 @@ export function buildLifenergyA3CanonicalDocx(data:LifenergyV1ReportData,
  ],[2450,4550,4350,3850]));
  add(p('QUESTÃO PARA REVISITAR NO PRÓXIMO CICLO 4D: O que se transformou nas escolhas, nos vínculos e na forma de contribuir?',{
   bold:true,size:16,before:105,after:150,color:COLORS.dark}));
- add(p('Fonte: Relatório Lifenergy V2 homologado, formulário '+data.journey.code+
+ add(p('Fonte: Relatório Lifenergy, formulário '+data.journey.code+
  '. A interpretação orienta o desenvolvimento pessoal; não constitui diagnóstico clínico nem previsão de resultados.',{
  size:14,color:COLORS.gray,after:165,justify:true}));
  const applicator=clean(data.response.applicator_name)||clean(data.journey.applicator_name)||'Não informado';

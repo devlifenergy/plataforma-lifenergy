@@ -629,7 +629,7 @@ const v2VortexName: Record<string,string> = {
 };
 
 export function buildLifenergyV2ReportFileName(data:LifenergyV1ReportData){
-  return `Relatorio_Lifenergy_V2_${fileSafe(data.response.full_name)}.docx`;
+  return `Relatorio_Lifenergy_${fileSafe(data.response.full_name)}.docx`;
 }
 
 function v2DocXml(data:LifenergyV1ReportData,rows:readonly V2FractalRow[],result:V2Calculation,gate:V2CodingGate,model:string){

@@ -82,7 +82,7 @@ export async function POST(request:Request, context:Context){
   let supabaseHost='';
   try { supabaseHost=new URL(process.env.NEXT_PUBLIC_SUPABASE_URL??'').hostname; } catch {}
   if(supabaseHost!==SANDBOX_HOST){
-    return fail('Relatório V2 habilitado somente no Supabase Sandbox.',403);
+    return fail('Geração de relatório indisponível neste ambiente.',403);
   }
 
   const {responseId}=await context.params;
@@ -102,26 +102,26 @@ export async function POST(request:Request, context:Context){
 
     const admin=createAdminClient();
     const existing=await findArchivedRecord(admin,data.organization.id,responseId,V2_REPORT_VERSION);
-    if(existing)return docxDownload(await loadArchivedDocx(admin,existing),existing.file_name||'Relatorio_Lifenergy_V2.docx');
+    if(existing)return docxDownload(await loadArchivedDocx(admin,existing),existing.file_name||'Relatorio_Lifenergy.docx');
     await assertLicenseAvailable({organizationId:data.organization.id,kind:'individual_report',responseId});
     const locked=await claimGenerationLock(admin,data.organization.id,responseId,V2_REPORT_VERSION);
     if(!locked)return fail('O relatório já está sendo gerado. Aguarde o término e tente baixar novamente.',409);
     try {
     // Reconsulta após adquirir o lock: uma geração concluída nunca é sobrescrita.
     const afterLock=await findArchivedRecord(admin,data.organization.id,responseId,V2_REPORT_VERSION);
-    if(afterLock)return docxDownload(await loadArchivedDocx(admin,afterLock),afterLock.file_name||'Relatorio_Lifenergy_V2.docx');
+    if(afterLock)return docxDownload(await loadArchivedDocx(admin,afterLock),afterLock.file_name||'Relatorio_Lifenergy.docx');
     const {data:raw,error}=await admin.from('journey_response_fractals')
       .select('position,vortex,connection_point,fractal_code,presented_activity,response_1,response_2,response_3,justification_1,justification_2,justification_3,hierarchy_1,hierarchy_2,hierarchy_3,response_1_duration_ms,response_2_duration_ms,response_3_duration_ms,timing_capture_version,response_timing_metadata')
       .eq('journey_response_id',responseId).order('position',{ascending:true});
     if(error) throw new Error('Falha ao carregar os fractais da aplicação autorizada.');
     const rows=(raw??[]) as AutomaticFractalRow[];
     if(rows.length<1||rows.length>3) return fail('Esta aplicação não possui 1 a 3 fractais estruturados.',422);
-    if(!auditFractalMatrix().ready) return fail('A matriz oficial de fractais precisa ser verificada antes do cálculo V2.',422);
+    if(!auditFractalMatrix().ready) return fail('A matriz oficial de fractais precisa ser verificada antes do cálculo do relatório.',422);
     for(const row of rows){
       if(![1,2,3].includes(row.position) ||
         [row.response_1,row.response_2,row.response_3,row.justification_1,row.justification_2,row.justification_3]
           .some(v=>typeof v!=='string'||!v.trim()||v.length>10000)){
-        return fail('A aplicação contém uma resposta ou justificativa inválida para o V2.',422);
+        return fail('A aplicação contém uma resposta ou justificativa inválida para a geração do relatório.',422);
       }
       try{resolveAppliedFractal(row.vortex??'',row.connection_point??'',row.fractal_code??'');}
       catch{return fail('Fractal aplicado não localizado na matriz oficial.',422);}
@@ -129,7 +129,7 @@ export async function POST(request:Request, context:Context){
     // Pré-auditoria evita qualquer cobrança da OpenAI para respostas sem tempos reais.
     const preflight=auditMeasuredTiming(rows);
     if(!preflight.canAnalyzeMeasuredTiming){
-      return fail('Relatório V2 indisponível: esta aplicação não possui tempos reais íntegros para todas as respostas. Verifique a integridade dos tempos medidos.',422);
+      return fail('Relatório indisponível: esta aplicação não possui tempos reais íntegros para todas as respostas. Verifique a integridade dos tempos medidos.',422);
     }
 
     // Respeita a codificacao ja gravada nesta aplicacao autenticada.
@@ -194,8 +194,8 @@ export async function POST(request:Request, context:Context){
     if(prepared.status!=='experimental_calculated_not_validated_for_reports' || !prepared.result){
       // Mantemos o bloqueio; informar apenas código/posição, sem dados pessoais.
       const summary = safeV2IssueSummary(prepared.issues);
-      return fail('A codificação automática V2 não passou na validação: '+summary+
-        '. Nenhum relatório foi emitido. O relatório V1 continua disponível.',422);
+      return fail('A análise das respostas não passou na validação: '+summary+
+        '. Nenhum relatório foi emitido. Revise a aplicação antes de tentar novamente.',422);
     }
 
     // A IA redige interpretação, nunca calcula ou altera números.
@@ -229,6 +229,6 @@ export async function POST(request:Request, context:Context){
     if(msg.includes('não encontrada')||msg.includes('não encontrado'))return fail('Aplicação não encontrada ou sem permissão.',404);
     console.error('LIFENERGY_V2_REPORT_FAILURE',msg.slice(0,240));
     // Não enviar textos pessoais, respostas ou erros da API OpenAI ao navegador.
-    return fail('Não foi possível gerar o relatório V2. Verifique os registros do servidor Sandbox.',502);
+    return fail('Não foi possível gerar o relatório. Verifique os registros do servidor.',502);
   }
 }

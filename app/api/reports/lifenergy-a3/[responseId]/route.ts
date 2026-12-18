@@ -52,8 +52,8 @@ export async function POST(request:Request,context:Context){
   const saved=await findArchivedRecord(admin,data.organization.id,responseId,A3_REPORT_VERSION);
   if(saved)return docxDownload(await loadArchivedDocx(admin,saved),saved.file_name||'Relatorio_Executivo_Lifenergy_A3.docx');
   const v2=await findArchivedRecord(admin,data.organization.id,responseId,V2_REPORT_VERSION);
-  if(!v2)return fail('Gere e arquive primeiro o Relatório Lifenergy V2.',409);
-  if(!isV2Snapshot(v2.generated_content_json))return fail('V2 armazenado sem dados estruturados compatíveis com o A3.',409);
+  if(!v2)return fail('Gere primeiro o Relatório Lifenergy.',409);
+  if(!isV2Snapshot(v2.generated_content_json))return fail('O relatório armazenado não contém os dados necessários para gerar o documento executivo.',409);
   const locked=await claimGenerationLock(admin,data.organization.id,responseId,A3_REPORT_VERSION);
   if(!locked)return fail('O A3 já está sendo gerado. Tente baixar novamente após a conclusão.',409);
   try{
