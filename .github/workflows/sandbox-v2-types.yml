@@ -33,12 +33,17 @@ jobs:
           --jsx react --esModuleInterop --skipLibCheck --noEmit false
           --outDir .build/editorial-check --rootDir .
           services/reports/lifenergyV2Editorial.ts
+          services/reports/lifenergyA3Canonical.ts
           services/reports/lifenergyV2Charts.tsx
           services/reports/lifenergyV2Narrative.ts
           services/reports/lifenergyV2Groups.ts
           services/mathV2/registeredCodingSource.ts
           services/mathV2/approved29Data.ts
           services/mathV2/approved29Lookup.ts
+      - name: Generate canonical A3 proof DOCX
+        run: node tests/test-a3-canonical.cjs
+      - name: Verify canonical A3 OOXML
+        run: python3 tests/test-a3-docx-structure.py _a3_smoke_artifact.docx
       - name: Verify canonical A23 math against JSON 1.1
         run: node tests/test-v2-canonical-a23.cjs
       - name: Verify 29-case approved historical coding
@@ -63,5 +68,7 @@ jobs:
         if: success()
         with:
           name: v2-offline-editorial-proof
-          path: _v2_smoke_artifact.docx
+          path: |
+            _v2_smoke_artifact.docx
+            _a3_smoke_artifact.docx
           retention-days: 2
