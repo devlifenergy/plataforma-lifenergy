@@ -38,9 +38,12 @@ jobs:
           services/reports/lifenergyV2Charts.tsx
           services/reports/lifenergyV2Narrative.ts
           services/reports/lifenergyV2Groups.ts
+          services/mathV2/evidenceReconciliation.ts
           services/mathV2/registeredCodingSource.ts
           services/mathV2/approved29Data.ts
           services/mathV2/approved29Lookup.ts
+      - name: Verify evidence fidelity without altering classification
+        run: node tests/test-v2-evidence-reconciliation.cjs
       - name: Verify historical report compatibility
         run: node tests/test-historical-reports.cjs
       - name: Verify customer-facing report texts
