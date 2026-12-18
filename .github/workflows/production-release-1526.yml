@@ -1,0 +1,81 @@
+name: Validate production 1.5.26 Lifenergy V2 + A3
+on:
+  push:
+    branches:
+      - release/1.5.26-relatorios-production
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: TypeScript validation
+        run: npx tsc --noEmit --pretty false
+      - name: Next.js production build (without real credentials)
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://rlomawofdcfcvoimasgq.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-only-not-a-real-key
+          SUPABASE_SERVICE_ROLE_KEY: ci-only-not-a-real-key
+
+      - name: Verify production API host allowlist
+        run: node tests/test-production-release-contract.cjs
+      - name: Editorial contract check
+        run: node tests/test-v2-editorial-contract.cjs
+      - name: Compile editorial generator for offline rendering
+        run: >
+          npx tsc --target ES2022 --module commonjs --moduleResolution node
+          --jsx react --esModuleInterop --skipLibCheck --noEmit false
+          --outDir .build/editorial-check --rootDir .
+          services/reports/lifenergyV2Editorial.ts
+          services/reports/lifenergyA3Canonical.ts
+          services/reports/a3V10Infographics.tsx
+          services/reports/lifenergyV2Charts.tsx
+          services/reports/lifenergyV2Narrative.ts
+          services/reports/lifenergyV2Groups.ts
+          services/mathV2/registeredCodingSource.ts
+          services/mathV2/approved29Data.ts
+          services/mathV2/approved29Lookup.ts
+      - name: Verify customer-facing report texts
+        run: node tests/test-report-customer-text.cjs
+      - name: Validate A3 response identifier contract
+        run: node tests/test-a3-response-id.cjs
+      - name: Generate canonical A3 proof DOCX
+        run: node tests/test-a3-canonical.cjs
+      - name: Verify canonical A3 OOXML
+        run: python3 tests/test-a3-docx-structure.py _a3_smoke_artifact.docx
+      - name: Verify canonical A23 math against JSON 1.1
+        run: node tests/test-v2-canonical-a23.cjs
+      - name: Verify 29-case approved historical coding
+        run: node tests/test-v2-approved29.cjs
+      - name: Verify registered coding and reference math
+        run: node tests/test-v2-reference-golden.cjs
+      - name: Verify item 4 values are always visible
+        run: node tests/test-v2-bar-labels.cjs
+      - name: Verify A23 frequency chart labels do not overlap
+        run: node tests/test-v2-waves-labels.cjs
+      - name: Verify continuous Sankey four stages
+        run: node tests/test-v2-sankey-continuity.cjs
+      - name: Verify reference semantics of G1 G2 G3
+        run: node tests/test-v2-groups-reference.cjs
+      - name: Verify full text visibility in G1-G3 visual cards
+        run: node tests/test-v2-groups-layout.cjs
+      - name: Render six charts and DOCX offline
+        run: node tests/test-v2-editorial-render.cjs
+      - name: Verify DOCX opening, column headers and chart explanations
+        run: python3 tests/test-v2-docx-layout.py _v2_smoke_artifact.docx
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: v2-offline-editorial-proof
+          path: |
+            _v2_smoke_artifact.docx
+            _a3_smoke_artifact.docx
+          retention-days: 2

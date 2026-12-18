@@ -22,19 +22,25 @@ export default async function RelatorioRelacionalPage() {
 
   const completed = journeys.filter((item) => (item.status === "completed" || item.status === "exported") && item.response_id);
   const responseIds = completed.map((item) => item.response_id).filter(Boolean) as string[];
-  const generatedByResponse = new Map<string, any>();
+  const generatedV2ByResponse = new Map<string, any>();
+  const generatedA3ByResponse = new Map<string, any>();
 
   if (responseIds.length > 0) {
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("generated_reports")
-      .select("id, journey_response_id, created_at, file_name")
+      .select("id, journey_response_id, report_version, created_at, file_name")
       .in("journey_response_id", responseIds)
       .eq("status", "generated")
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     for (const report of data ?? []) {
-      if (!generatedByResponse.has(report.journey_response_id)) generatedByResponse.set(report.journey_response_id, report);
+      if (report.report_version === 'lifenergy_v2_canonico_20261217' &&
+          !generatedV2ByResponse.has(report.journey_response_id))
+        generatedV2ByResponse.set(report.journey_response_id,report);
+      if (report.report_version === 'lifenergy_a3_canonico_v10_fiel_20261218' &&
+          !generatedA3ByResponse.has(report.journey_response_id))
+        generatedA3ByResponse.set(report.journey_response_id,report);
     }
   }
 
@@ -66,20 +72,30 @@ export default async function RelatorioRelacionalPage() {
             <div className="space-y-3">
               {items.map((item) => {
                 const responseId = item.response_id as string;
-                const stored = generatedByResponse.get(responseId);
-                const noLicense = !stored && licenseSummary.individualReport.available <= 0;
+                const storedV2 = generatedV2ByResponse.get(responseId);
+                const storedA3 = generatedA3ByResponse.get(responseId);
+                const noLicense = !storedV2 && licenseSummary.individualReport.available <= 0;
                 return (
                   <div key={item.id} className="grid gap-4 rounded-2xl border border-slate-200 p-5 lg:grid-cols-[1fr_auto] lg:items-center">
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#00838F]">{item.code}</p>
                       <h3 className="mt-1 text-lg font-bold text-[#173A40]">{item.participant_name}</h3>
-                      <p className="mt-1 text-sm text-slate-500">{stored ? "Relatório já gerado e salvo" : "Novo relatório disponível para geração"}</p>
+                      <p className="mt-1 text-sm text-slate-500">{storedV2 ? "Relatório Lifenergy disponível para download" : "Relatório Lifenergy disponível para geração"}</p>
                     </div>
-                    <GenerateReportButton
-                      responseId={responseId}
-                      label={stored ? "Baixar relatório" : "Gerar relatório"}
-                      disabledReason={noLicense ? "Sem licenças disponíveis para gerar um novo relatório." : null}
-                    />
+                    <div className="flex flex-wrap items-start gap-3">
+                      <GenerateReportButton
+                        responseId={responseId}
+                        modelVersion="v2"
+                        label={storedV2 ? "Baixar Relatório Lifenergy" : "Gerar Relatório Lifenergy"}
+                        disabledReason={noLicense ? "Sem licenças disponíveis para gerar o relatório." : null}
+                      />
+                      <GenerateReportButton
+                        responseId={responseId}
+                        modelVersion="a3"
+                        label={storedA3 ? "Baixar Relatório Executivo Lifenergy" : "Gerar Relatório Executivo Lifenergy"}
+                        disabledReason={!storedV2 ? "Gere primeiro o Relatório Lifenergy." : null}
+                      />
+                    </div>
                   </div>
                 );
               })}

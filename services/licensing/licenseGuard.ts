@@ -52,6 +52,7 @@ async function countUsedLicenses(organizationId: string, kind: LicenseKind, star
       .select("id", { head: true, count: "exact" })
       .eq("organization_id", organizationId)
       .eq("status", "generated")
+      .not("report_version","like","lifenergy_a3_%")
       .gte("created_at", since);
     if (error) throw new Error(error.message);
     return count ?? 0;

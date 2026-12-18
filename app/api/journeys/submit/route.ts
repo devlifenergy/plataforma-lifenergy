@@ -61,6 +61,13 @@ function asUuidOrNull(value: unknown) {
 }
 
 type FractalPayload = {
+  // LIFENERGY_MATH_V2_TIMING_STAGE1
+  response_1_duration_ms?: unknown;
+  response_2_duration_ms?: unknown;
+  response_3_duration_ms?: unknown;
+  timing_capture_version?: string;
+  response_timing_metadata?: unknown;
+
   fractal_id?: string;
   position?: number | string;
   vortex?: string;
@@ -79,6 +86,25 @@ type FractalPayload = {
   justification_3?: string;
   final_feeling?: string;
 };
+
+// LIFENERGY_MATH_V2_TIMING_STAGE1
+function validDurationMs(value:unknown): number | null {
+  const n=Number(value);
+  return Number.isInteger(n) && n>=1 && n<=86400000 ? n:null;
+}
+function safeTimingMetadata(value:unknown): Record<string,unknown> | null {
+  if(value===null || typeof value!=='object' || Array.isArray(value))return null;
+  const raw=value as Record<string,unknown>;
+  const allowed=(o:unknown)=>{
+    if(o===null||typeof o!=='object'||Array.isArray(o))return null;
+    const v=o as Record<string,unknown>;
+    return {first_input_at:typeof v.first_input_at==='string'?v.first_input_at.slice(0,30):null,
+      last_input_at:typeof v.last_input_at==='string'?v.last_input_at.slice(0,30):null,
+      input_count:Number.isInteger(v.input_count)&&Number(v.input_count)>=0&&Number(v.input_count)<100000?Number(v.input_count):null,
+      interrupted:Boolean(v.interrupted)};
+  };
+  return {first:allowed(raw.first),second:allowed(raw.second),third:allowed(raw.third),capture:'client_focus_time'};
+}
 
 export async function POST(request: Request) {
   const formData = await request.formData();
@@ -199,6 +225,11 @@ export async function POST(request: Request) {
         response_3: clean(item.response_3),
         hierarchy_3: toHierarchy(item.hierarchy_3),
         justification_3: clean(item.justification_3),
+        response_1_duration_ms: item.timing_capture_version === 'focus_elapsed_v1' ? validDurationMs(item.response_1_duration_ms) : null,
+        response_2_duration_ms: item.timing_capture_version === 'focus_elapsed_v1' ? validDurationMs(item.response_2_duration_ms) : null,
+        response_3_duration_ms: item.timing_capture_version === 'focus_elapsed_v1' ? validDurationMs(item.response_3_duration_ms) : null,
+        timing_capture_version: item.timing_capture_version === 'focus_elapsed_v1' ? 'focus_elapsed_v1' : null,
+        response_timing_metadata: item.timing_capture_version === 'focus_elapsed_v1' ? safeTimingMetadata(item.response_timing_metadata) : null,
         final_feeling: clean(item.final_feeling),
       };
     })
