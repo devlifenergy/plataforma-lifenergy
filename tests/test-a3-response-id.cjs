@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 function routeRegex(path){
  const source=fs.readFileSync(path,'utf8');
- const match=source.match(/^const UUID=(\/[^\n]+\/i);$/m);
+ const match=source.match(/^\s*const UUID\s*=\s*(\/[^\n]+\/i)\s*;\s*$/m);
  assert(match, 'Rota sem validador UUID explícito');
  const literal=match[1];
  assert(literal.endsWith('/i') && literal.startsWith('/'),'Regex malformada');
