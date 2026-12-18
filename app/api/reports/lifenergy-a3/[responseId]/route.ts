@@ -18,7 +18,7 @@ export const runtime='nodejs';
 export const dynamic='force-dynamic';
 export const maxDuration=300;
 type Context={params:Promise<{responseId:string}>};
-const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SANDBOX_HOST='rlomawofdcfcvoimasgq.supabase.co';
 const fail=(error:string,status:number)=>NextResponse.json({error},{
  status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}

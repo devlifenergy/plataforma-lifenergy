@@ -42,6 +42,8 @@ jobs:
           services/mathV2/approved29Lookup.ts
       - name: Verify customer-facing report texts
         run: node tests/test-report-customer-text.cjs
+      - name: Validate A3 response identifier contract
+        run: node tests/test-a3-response-id.cjs
       - name: Generate canonical A3 proof DOCX
         run: node tests/test-a3-canonical.cjs
       - name: Verify canonical A3 OOXML
