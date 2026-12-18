@@ -21,7 +21,7 @@ const x=(v:unknown)=>String(v??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u0
 const pct=(v:number)=>Number.isFinite(v)?Math.round(v*100)+'%':'—';
 const dt=(v:unknown)=>{const s=clean(v);const m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'/'+m[2]+'/'+m[1]:s||'—';};
 const run=(s:unknown,bold=false,color=COLORS.ink,size=18)=>
- '<w:r><w:rPr>'+(bold?'<w:b/>':'')+'<w:color w:val="'+color+'"/><w:sz w:val="'+size+'"/></w:rPr>'+x(s).split(/\\r?\\n/).map((line,i)=>(i?'<w:br/>':'')+'<w:t xml:space="preserve">'+line+'</w:t>').join('')+'</w:r>';
+ '<w:r><w:rPr>'+(bold?'<w:b/>':'')+'<w:color w:val="'+color+'"/><w:sz w:val="'+size+'"/></w:rPr>'+x(s).split(/\r?\n/).map((line,i)=>(i?'<w:br/>':'')+'<w:t xml:space="preserve">'+line+'</w:t>').join('')+'</w:r>';
 function p(s:unknown,opt?:{bold?:boolean;color?:string;size?:number;before?:number;after?:number;justify?:boolean;center?:boolean;keep?:boolean}){
  const o=opt||{};
  return '<w:p><w:pPr><w:spacing w:before="'+(o.before??0)+'" w:after="'+(o.after??75)+'" w:line="245" w:lineRule="auto"/>'+
@@ -201,7 +201,7 @@ export function buildLifenergyA3CanonicalDocx(data:LifenergyV1ReportData,
    // sem modificar o restante das quatro seções.
    const index=entries.findIndex(v=>v.name==='word/document.xml');
    let xml=entries[index].data as string;
-   const logoParagraph=/<w:p>[\\s\\S]*?__LOGO_PLACEHOLDER__[\\s\\S]*?<\\/w:p>/;
+   const logoParagraph=/<w:p>[\s\S]*?__LOGO_PLACEHOLDER__[\s\S]*?<\/w:p>/;
    if(!logoParagraph.test(xml))throw new Error('Cabeçalho canônico A3 sem ponto de inserção da logomarca.');
    xml=xml.replace(logoParagraph,logoXml());
    entries[index]={name:'word/document.xml',data:xml};
