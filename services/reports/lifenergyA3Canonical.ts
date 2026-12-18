@@ -58,34 +58,34 @@ function substitutionMap(data:LifenergyV1ReportData,rows:readonly AutomaticFract
   return `No fractal ${title}, as respostas ${quotes} sugerem ${shorten(fr?.interpretation||'',145)}.`;
  }).join(' ');
  const p01=shorten('O relatório deve ser lido como um retrato do momento, e não como um diagnóstico definitivo. '+
-  answerSummary+' As leituras são hipóteses orientadas pelas respostas, sem pressupor causalidade psicológica.',795);
+  answerSummary+' As leituras são hipóteses orientadas pelas respostas, sem pressupor causalidade psicológica.',780);
  const namedGroups=n.groups.map(g=>{
   const pts=g.points.map(clean).filter(Boolean).slice(0,3).join(', ');
   return `O grupo de padrões “${shorten(g.title,48)}” reúne ${shorten(pts,88)}`;
  });
  const p02=shorten(`Na leitura do modelo matemático, ${most} concentra a maior energia revelada. `+
    namedGroups.join('; ')+'. '+shorten(n.centralMovement,238)+
-  ' A articulação entre os vórtices indica oportunidades de reflexão sobre escolhas, relações e autocuidado.',710);
+  ' A articulação entre os vórtices indica oportunidades de reflexão sobre escolhas, relações e autocuidado.',680);
  const trailNames=r.trail.slice(0,3).map(x=>x.pointName||'').filter(Boolean);
  const p03=shorten('A direção de desenvolvimento parte dos recursos identificados e busca ampliar a capacidade de realizar escolhas compartilhadas e sustentáveis. '+
   'Na concepção de Joel Dutra, competência se evidencia pela entrega: o valor que a pessoa agrega aos contextos em que atua, não apenas pela capacidade que possui. '+
   shorten(n.developmentDirection,305)+' A trilha '+trailNames.join(' → ')+
-  ' propõe transformar os aprendizados em práticas, fortalecer a reciprocidade e rever compromissos a partir de evidências.',835);
+  ' propõe transformar os aprendizados em práticas, fortalecer a reciprocidade e rever compromissos a partir de evidências.',800);
  const fields=numbered(r);
  const p05=shorten(`Leitura dos campos: consigo ${pct(fields[0][1].totalPct)}, outro ${pct(fields[1][1].totalPct)} e todo ${pct(fields[2][1].totalPct)} da energia total. `+
-  `Os percentuais revelados (${fields.map(x=>pct(x[1].measuredPct)).join(', ')}) integram esses totais; a diferença decorre da projeção matemática por ressonância.`,220);
- const p09=shorten('Hipótese integradora: '+n.centralMovement+' O ponto de atenção é verificar como as prioridades de desenvolvimento podem ser compartilhadas sem comprometer a autonomia. A interpretação deve ser confirmada ou ajustada pela própria pessoa.',285);
+  `Os percentuais revelados (${fields.map(x=>pct(x[1].measuredPct)).join(', ')}) integram esses totais; a diferença decorre da projeção matemática por ressonância.`,200);
+ const p09='Hipótese integradora: '+shorten(n.centralMovement,148)+' A leitura deve ser confirmada ou ajustada pela própria pessoa.';
  const opp=[n.groups[2]?.attention,n.groups[1]?.attention,n.groups[0]?.attention];
  const relations=r.trail.slice(0,3).map((t,i)=>{
   const g=[3,2,1][i];
-  return `${t.pointName||'O ponto de conexão'} conecta-se à oportunidade “${shorten(opp[i]||'Ampliação de possibilidades',105)}” (grupo de padrões ${g})`;
+  return `${t.pointName||'O ponto de conexão'} conecta-se à oportunidade “${shorten(opp[i]||'Ampliação de possibilidades',69)}” (grupo de padrões ${g})`;
  }).join('; ');
  const p15=shorten('A Trilha de Desenvolvimento traduz diretamente as três oportunidades apresentadas no item 2. '+relations+'. '+
-  'Cada ação orienta escolhas, práticas de desenvolvimento e evidências de evolução. Os pontos são apresentados como possibilidades complementares aos recursos atuais, não como déficits comprovados.',805);
+  'Cada ação orienta escolhas, práticas de desenvolvimento e evidências de evolução. Os pontos são apresentados como possibilidades complementares aos recursos atuais, não como déficits comprovados.',740);
  const result:Record<string,string>={
   A3_P01:p01,A3_P02:p02,A3_P03:p03,A3_P05:p05,A3_P09:p09,
   A3_P12:'O 4D reúne Diagnosticar e Decodificar (leitura), Desenvolver (práticas) e Durabilizar (continuidade). Novas evidências alimentam a revisão, sem previsão de resultados.',
-  A3_P13:shorten('Horizonte possível: '+n.growthPoint,115),
+  A3_P13:shorten('Horizonte possível: '+n.growthPoint,90),
   A3_P15:p15,
   A3_P18:'Fonte: Relatório Lifenergy, formulário '+clean(data.journey.code)+'. As interpretações orientam reflexão e desenvolvimento pessoal; não constituem diagnóstico clínico, causalidade comprovada ou previsão de resultados.',
   A3_PERSON:shorten(clean(data.response.full_name)||'Não informado',90),
@@ -102,17 +102,17 @@ function substitutionMap(data:LifenergyV1ReportData,rows:readonly AutomaticFract
   result[`A3_G${i+1}_POINTS`]=shorten(g.points.join(' · '),105);
   const row=i+1;
   result[`A3_ACT${row}_0`]=shorten(g.points.slice(0,2).join(' · '),55);
-  result[`A3_ACT${row}_1`]=shorten(n.improvements[i]||g.attention,150);
-  result[`A3_ACT${row}_2`]=shorten(n.improvements[i+3]||g.force,155);
+  result[`A3_ACT${row}_1`]=shorten(n.improvements[i]||g.attention,90);
+  result[`A3_ACT${row}_2`]=shorten(n.improvements[i+3]||g.force,95);
  }
  for(let i=0;i<3;i++){
   const row=i+1,t=r.trail[i];
   const point=t?.pointName||'A desenvolver';
   result[`A3_TRAIL${row}_NAME`]=shorten(point.toUpperCase(),32);
   result[`A3_TRAIL${row}_VORTEX`]=vortex(t?.vortex)+' · G'+(4-row);
-  result[`A3_TRAIL${row}_1`]=shorten(n.improvements[i]||opp[i]||'',155);
-  result[`A3_TRAIL${row}_2`]=shorten(n.improvements[i+3]||n.developmentDirection,135);
-  result[`A3_TRAIL${row}_3`]=shorten('Evidência de evolução: '+(opp[i]||'registro da prática e revisão das escolhas.'),135);
+  result[`A3_TRAIL${row}_1`]=shorten(n.improvements[i]||opp[i]||'',95);
+  result[`A3_TRAIL${row}_2`]=shorten(n.improvements[i+3]||n.developmentDirection,83);
+  result[`A3_TRAIL${row}_3`]=shorten('Evidência de evolução: '+(opp[i]||'registro da prática e revisão das escolhas.'),78);
  }
  return result;
 }
