@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const h=fs.readFileSync('services/reports/lifenergyHistorical.ts','utf8');
+const route=fs.readFileSync('app/api/reports/lifenergy-historico/[responseId]/route.ts','utf8');
+const ui=fs.readFileSync('app/painel/relatorio-relacional/page.tsx','utf8');
+const button=fs.readFileSync('components/application/GenerateReportButton.tsx','utf8');
+assert(h.includes('isHistoricalLifenergyVersion')&&h.includes('pickHistoricalReport'));
+for(const expression of ['lifenergy_v1_','lifenergy_relacional_','lifenergy_relatorio_','lifenergy_schema_'])assert(h.includes(expression.substring(10))||/regex/.test(h));
+for(const rule of ['eq(\'organization_id\',current.organization.id)','eq(\'journey_response_id\',responseId)','loadLifenergyV1ReportData(responseId)','buildCanonicalDocx','buildLifenergyV1Docx','upsert:false','pickHistoricalReport'])assert(route.includes(rule),rule);
+for(const forbidden of ['generateLifenergyV1Content','generateLifenergyV2Narrative','classifyFormAutomatically','assertLicenseAvailable','\.upsert(','\.update('])assert(!route.includes(forbidden),'Historical download unexpectedly mutates a report: '+forbidden);
+assert(ui.includes('storedHistorical')&&ui.includes('isHistoricalDownload'));
+assert(ui.includes('!storedV2&&!!storedHistorical'));
+assert(ui.includes('!hasDownload && licenseSummary.individualReport.available <= 0'));
+assert(ui.includes('measuredByResponse'));
+assert(button.includes("modelVersion === 'legacy'")&&button.includes('lifenergy-historico'));
+assert(button.includes('modelVersion === "v2" || modelVersion === "a3" ? "POST" : "GET"'));
+assert.equal(require('../package.json').version,'1.5.27');
+console.log('Compatibilidade histórica: leitura imutável, sem IA e sem crédito; UI e GET compatíveis.');

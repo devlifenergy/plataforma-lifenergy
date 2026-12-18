@@ -10,5 +10,5 @@ for(const [name,source]of [['A3',a],['V2',v]]){
 const ui=fs.readFileSync('app/painel/relatorio-relacional/page.tsx','utf8');
 assert(ui.includes('Gerar Relatório Lifenergy')&&ui.includes('Gerar Relatório Executivo Lifenergy'));
 assert(!ui.includes('Gerar relatório"'));
-const pkg=require('../package.json');assert.equal(pkg.version,'1.5.26');
+const pkg=require('../package.json');assert.equal(pkg.version,'1.5.27');
 console.log('Produção 1.5.26: hosts, autenticação, interface e versão OK.');

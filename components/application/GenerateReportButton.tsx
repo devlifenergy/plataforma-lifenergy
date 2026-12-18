@@ -9,7 +9,7 @@ type GenerateReportButtonProps = {
   allowRegenerate?: boolean;
   disabledReason?: string | null;
   label?: string;
-  modelVersion?: "v1" | "v2" | "a3";
+  modelVersion?: "v1" | "v2" | "a3" | "legacy";
 };
 
 type ReportDownload = {
@@ -109,7 +109,9 @@ export function GenerateReportButton({
   const isBlocked = Boolean(disabledReason);
   const baseUrl = modelVersion === 'a3'
     ? `/api/reports/lifenergy-a3/${encodeURIComponent(responseId)}`
-    : `/api/reports/lifenergy-${modelVersion}/${encodeURIComponent(responseId)}`;
+    : modelVersion === 'legacy'
+      ? `/api/reports/lifenergy-historico/${encodeURIComponent(responseId)}`
+      : `/api/reports/lifenergy-${modelVersion}/${encodeURIComponent(responseId)}`;
 
   function releaseButton(nextMessage: string | null) {
     requestInFlightRef.current = false;
@@ -142,7 +144,7 @@ export function GenerateReportButton({
        * Depois liberamos visualmente o botão.
        * Só então dispararmos o download nativo.
        */
-      const report = await fetchReport(url, modelVersion !== "v1" ? "POST" : "GET");
+      const report = await fetchReport(url, modelVersion === "v2" || modelVersion === "a3" ? "POST" : "GET");
 
       releaseButton("Relatório pronto. Download iniciado.");
 
