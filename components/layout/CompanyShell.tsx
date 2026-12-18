@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AppVersion } from "@/components/AppVersion";
 import { signOut } from "@/services/auth/actions";
 
 type MenuItem = {
@@ -105,10 +106,16 @@ export function CompanyShell({
               Sair
             </button>
           </form>
+          <div className="mt-6 border-t border-slate-100 pt-4 text-xs text-slate-500">
+            <AppVersion />
+          </div>
         </aside>
 
         <main className="min-w-0 flex-1 p-4 sm:p-6 md:p-10">{children}</main>
       </div>
+      <footer className="border-t border-slate-200 bg-white px-4 py-2 text-right text-xs text-slate-500 md:hidden">
+        <AppVersion />
+      </footer>
     </div>
   );
 }
