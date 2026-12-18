@@ -14,5 +14,6 @@ assert(ui.includes('!hasDownload && licenseSummary.individualReport.available <=
 assert(ui.includes('measuredByResponse'));
 assert(button.includes("modelVersion === 'legacy'")&&button.includes('lifenergy-historico'));
 assert(button.includes('modelVersion === "v2" || modelVersion === "a3" ? "POST" : "GET"'));
-assert.equal(require('../package.json').version,'1.5.27');
+assert.equal(require('../package.json').version,require('../package-lock.json').version);
+assert.match(require('../package.json').version,/^1\\.5\\.\\d+$/);
 console.log('Compatibilidade histórica: leitura imutável, sem IA e sem crédito; UI e GET compatíveis.');
