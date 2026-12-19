@@ -25,6 +25,7 @@ import { buildLifenergyV2ReportFileName } from '@/services/reports/lifenergyV1Do
 import { generateLifenergyV2Narrative } from '@/services/reports/lifenergyV2Narrative';
 import { renderLifenergyV2Charts } from '@/services/reports/lifenergyV2Charts';
 import { buildLifenergyV2EditorialDocx } from '@/services/reports/lifenergyV2Editorial';
+import { reconcileAutomaticEvidence } from '@/services/mathV2/evidenceReconciliation';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -191,7 +192,14 @@ export async function POST(request:Request, context:Context){
     // Evidência de alteração na origem: se diferiu de registro submetido,
     // preservar o original e registrar a fonte na etiqueta metodológica.
     const originDetail=historicalAdjusted?'; codificação histórica sobrepôs registro submetido':'';
-    const prepared=prepareAutomaticExperimentalV2(rows,classification,responseId,approved.keys);
+    // Evidência textual da IA: substituir paráfrase apenas quando a citação
+    // literal puder ser localizada no formulário, sem mudar os códigos.
+    // Os registros já revisados e as referências homologadas permanecem intactos.
+    const evidenceCheck=(!registeredBatch&&!knownAll)
+      ? reconcileAutomaticEvidence(rows,classification,approved.keys)
+      : {classification,repairedKeys:[] as string[]};
+    const prepared=prepareAutomaticExperimentalV2(
+      rows,evidenceCheck.classification,responseId,approved.keys);
     if(prepared.status!=='experimental_calculated_not_validated_for_reports' || !prepared.result){
       // Mantemos o bloqueio; informar apenas código/posição, sem dados pessoais.
       const summary = safeV2IssueSummary(prepared.issues);
@@ -214,7 +222,8 @@ export async function POST(request:Request, context:Context){
       generatedContent:{
         schema_version:'lifenergy_v2_report_canonical_v1',calculation:prepared.result,
         narrative,fractals:rows,coding_origin:codingOrigin,classification_model:model,
-        editorial_model:editorialModel
+        editorial_model:editorialModel,
+        evidence_reconciliation_keys:evidenceCheck.repairedKeys
       },
       engineVersion:'math_v2',promptVersion:'lifenergy_v2_editorial_v4',
       templateVersion:'lifenergy_v2_canonical_20261217'

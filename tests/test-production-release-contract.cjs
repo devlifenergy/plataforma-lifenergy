@@ -10,5 +10,10 @@ for(const [name,source]of [['A3',a],['V2',v]]){
 const ui=fs.readFileSync('app/painel/relatorio-relacional/page.tsx','utf8');
 assert(ui.includes('Gerar Relatório Lifenergy')&&ui.includes('Gerar Relatório Executivo Lifenergy'));
 assert(!ui.includes('Gerar relatório"'));
-const pkg=require('../package.json');assert.equal(pkg.version,'1.5.27');
-console.log('Produção 1.5.26: hosts, autenticação, interface e versão OK.');
+const pkg=require('../package.json');assert.equal(pkg.version,'1.5.28');
+console.log('Produção 1.5.28: hosts, autenticação, interface e versão OK.');
+
+const evidenceModule=require('node:fs').readFileSync('services/mathV2/evidenceReconciliation.ts','utf8');
+assert(evidenceModule.includes('isGroundedEvidence'),'A validação estrita da evidência foi removida.');
+assert(v.includes("reconcileAutomaticEvidence(rows,classification,approved.keys)"));
+assert(v.includes('evidence_reconciliation_keys:evidenceCheck.repairedKeys'));
