@@ -46,5 +46,5 @@ const immutable=reconcileAutomaticEvidence(rows,initial,['1:1']);
 assert.deepEqual(immutable.repairedKeys,[]);
 assert.equal(immutable.classification.decisions[0].evidence,initial.decisions[0].evidence);
 assert.equal(reconcileAutomaticEvidence(rows,{}).classification.schemaVersion,undefined);
-assert.equal(require('../package.json').version,'1.5.28');
+assert.equal(require('../package.json').version,'1.5.29');
 console.log('Evidence reconciliation OK: citação recuperada, invariantes matemáticos e bloqueio de alucinações.');
