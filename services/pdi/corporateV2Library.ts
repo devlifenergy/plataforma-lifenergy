@@ -1,0 +1,110 @@
+/**
+ * PDI Corporativo V2 — opções derivadas EXCLUSIVAMENTE da Biblioteca Corporativa.
+ *
+ * O campo content_text é um sumário técnico dos documentos; não presumir que
+ * ele contenha todos os cargos do original. A extração é deliberadamente
+ * conservadora: quando não há lista estruturada, retornar opções vazias e
+ * sinalizar a necessidade de revisão, sem inventar cargos ou departamentos.
+ */
+import type { OrganizationDocumentForPdi } from "./corporateKnowledge";
+
+export interface CorporateV2LibraryOptions {
+  jobTitles: string[];
+  departments: string[];
+  segment: string | null;
+  jobsSourceDocumentIds: string[];
+  strategySourceDocumentIds: string[];
+  needsReview: string[];
+}
+
+function normalize(value: string): string {
+  return value.trim().replace(/\s+/g, " ");
+}
+
+function unique(values: string[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const value of values.map(normalize)) {
+    const key = value.toLocaleLowerCase("pt-BR");
+    if (!value || seen.has(key)) continue;
+    seen.add(key);
+    result.push(value);
+  }
+  return result.sort((a, b) => a.localeCompare(b, "pt-BR"));
+}
+
+function plausibleLabel(value: string): boolean {
+  return (
+    value.length >= 2 &&
+    value.length <= 110 &&
+    !/[.!?;]$/.test(value) &&
+    !/^(não informado|não consta|não identificado|exemplo|nenhum|não aplicável|a definir)$/i.test(value) &&
+    !/\b(?:documento|sumário|objetivo|responsabilidades|competências|descrição do cargo)\s*:/i.test(value)
+  );
+}
+
+/**
+ * Somente listas declaradamente identificadas no sumário, não frases soltas.
+ * Para precisão completa a futura indexação deverá registrar entidades
+ * estruturadas do arquivo original na importação.
+ */
+function extractLabeledList(text: string, labels: RegExp): string[] {
+  const output: string[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    const match = labels.exec(line.trim());
+    if (!match) continue;
+    const value = match[1]?.trim() ?? "";
+    if (!value || /não (?:identificad|informad|consta|há)/i.test(value)) continue;
+    const tokens = value.split(/\s*\|\s*|\s*;\s*|\s*,\s*(?=[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ])/);
+    for (const token of tokens) {
+      const cleaned = normalize(token.replace(/^[-•*\d.)\s]+/, ""));
+      if (plausibleLabel(cleaned)) output.push(cleaned);
+    }
+  }
+  return unique(output);
+}
+
+export function extractCorporateV2LibraryOptions(
+  documents: Pick<OrganizationDocumentForPdi, "id" | "category" | "content_text">[]
+): CorporateV2LibraryOptions {
+  const jobs = documents.filter((doc) => doc.category === "jobs_roles" && doc.content_text.trim());
+  const strategies = documents.filter((doc) => doc.category === "strategy_priorities" && doc.content_text.trim());
+
+  const jobTitles = unique(jobs.flatMap((doc) =>
+    extractLabeledList(
+      doc.content_text,
+      /^(?:[-•*]\s*)?(?:cargos? identificados?|cargos? listados?|cargos? existentes?|lista de cargos?|funções identificadas)\s*:\s*(.+)$/i
+    )
+  ));
+  const departments = unique(jobs.flatMap((doc) =>
+    extractLabeledList(
+      doc.content_text,
+      /^(?:[-•*]\s*)?(?:áreas? identificadas?|departamentos? identificados?|lista de áreas?|lista de departamentos?)\s*:\s*(.+)$/i
+    )
+  ));
+  const segments = unique(strategies.flatMap((doc) =>
+    extractLabeledList(
+      doc.content_text,
+      /^(?:[-•*]\s*)?(?:segmento de atuação|setor de atuação|segmento empresarial)\s*:\s*(.+)$/i
+    )
+  ));
+
+  const needsReview: string[] = [];
+  if (!jobs.length) needsReview.push("Documento de Descrição de Cargos e Funções não encontrado.");
+  else if (!jobTitles.length) needsReview.push("O sumário de Cargos e Funções não contém uma lista de cargos identificáveis. Revisar a extração do documento original.");
+  if (strategies.length && segments.length !== 1) {
+    needsReview.push(segments.length === 0
+      ? "Segmento de atuação não identificado no sumário estratégico."
+      : "Há mais de um segmento identificado; confirmar o segmento da empresa.");
+  }
+  if (!strategies.length) needsReview.push("Documento de Estratégia, Metas ou Prioridades não encontrado.");
+
+  return {
+    jobTitles,
+    departments,
+    segment: segments.length === 1 ? segments[0] : null,
+    jobsSourceDocumentIds: jobs.map((doc) => doc.id),
+    strategySourceDocumentIds: strategies.map((doc) => doc.id),
+    needsReview,
+  };
+}
