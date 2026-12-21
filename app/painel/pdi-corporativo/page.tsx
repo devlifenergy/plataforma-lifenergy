@@ -60,13 +60,16 @@ export default async function PdiCorporativoPage() {
           <div className="space-y-4">
             {items.map((candidate) => {
               const ctx = candidate.context;
-              const hasCargo = Boolean(ctx?.current_job_title?.trim());
+              const hasCargo = corporateOptions.jobTitles.includes(ctx?.current_job_title ?? "");
+              const hasRequiredContext = hasCargo && CORPORATE_PDI_FUNCTIONAL_LEVELS.includes(ctx?.functional_level) && Boolean(ctx?.responsibilities?.trim() && ctx?.strategic_delivery?.trim());
               const generated = (candidate.generatedPdis ?? []).some((item: any) => item.pdi_type === "corporate");
               const noLicense = !generated && licenseSummary.pdiCorporate.available <= 0;
-              const blocked = !libraryStatus.ready
+              const blocked = generated ? null : !libraryStatus.ready
                 ? "Complete a Biblioteca Corporativa antes de gerar o PDI."
-                : !hasCargo
-                  ? "Informe e salve o Cargo atual no Contexto Operacional antes de gerar o PDI Corporativo."
+                 : !corporateOptions.segment
+                  ? "Revise o segmento de atuação na Biblioteca Corporativa antes de gerar o PDI."
+                  : !hasRequiredContext
+                  ? "Informe e salve o cargo, nível funcional, atribuições e entrega estratégica no Contexto Operacional."
                   : noLicense
                     ? "Sem licenças disponíveis para gerar um novo PDI Corporativo."
                     : null;

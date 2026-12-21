@@ -14,6 +14,7 @@ export interface CorporateV2LibraryOptions {
   segment: string | null;
   jobsSourceDocumentIds: string[];
   strategySourceDocumentIds: string[];
+  segmentSourceDocumentIds: string[];
   needsReview: string[];
 }
 
@@ -88,6 +89,34 @@ function extractAreaRows(text: string): string[] {
   return unique(value.split(/\s*;\s*/).filter(plausibleLabel));
 }
 
+
+/** Use explicit positioning from older summaries, not a guessed industry taxonomy.
+ * A culture document can supply the more precise business label only when the
+ * strategic summary independently describes the same kind of business.
+ */
+function extractPositioning(text: string): string[] {
+  const matches: string[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    const m = /(?:\bposicionamento como|\bposiciona-se como|\batuamos como|\batua como)\s+(?:uma?\s+)?([^.!?\n;]{3,150})/i.exec(line);
+    if (!m || /\b(?:não|pretende|deseja|futuramente)\b/i.test(line.slice(0, m.index))) continue;
+    const label = normalize(m[1].replace(/,\s*em contraste com.*$/i, "").replace(/,\s*em comparação com.*$/i, ""));
+    if (plausibleLabel(label)) matches.push(label);
+  }
+  return unique(matches);
+}
+
+function corroboratedCultureLabel(text: string, positioning: string): string | null {
+  // Only use a direct, positive institutional description rather than a
+  // mention of a competitor, client or planned activity.
+  const noun = /^(consultoria|indústria|fabricante|distribuidora|prestadora de serviços|empresa de comércio)\b/i.exec(positioning)?.[1];
+  if (!noun) return null;
+  const escaped = noun.replace(/[.*+?^$(){}|[\]\\]/g, "\\export function extractCorporateV2LibraryOptions(");
+  const pattern = new RegExp("\\b(" + escaped + "\\s+(?:em|de)\\s+[^,.!;\\n]{3,90})(?=\\s*[,.;\\n]|$)", "gi");
+  const introduction = text.split(/\n\s*(?:2\.\s*Pontos principais|Propósito|Missão|Visão)\b/i)[0];
+  const labels = unique(Array.from(introduction.matchAll(pattern), m => normalize(m[1])).filter(plausibleLabel));
+  return labels.length === 1 ? labels[0] : null;
+}
+
 export function extractCorporateV2LibraryOptions(
   documents: Pick<OrganizationDocumentForPdi, "id" | "category" | "content_text">[]
 ): CorporateV2LibraryOptions {
@@ -115,10 +144,27 @@ export function extractCorporateV2LibraryOptions(
     )
   ));
 
+  const culture = documents.filter((doc) => doc.category === "culture_values" && doc.content_text.trim());
+  let segment = segments.length === 1 ? segments[0] : null;
+  let segmentSourceDocumentIds = segments.length === 1 ? strategies.map(doc => doc.id) : [];
+  if (segments.length === 0) {
+    const positioning = unique(strategies.flatMap(doc => extractPositioning(doc.content_text)));
+    if (positioning.length === 1) {
+      const matches = culture.flatMap(doc => {
+        const label = corroboratedCultureLabel(doc.content_text, positioning[0]);
+        return label ? [{ label, id: doc.id }] : [];
+      });
+      const labels = unique(matches.map(match => match.label));
+      segment = labels.length === 1 ? labels[0] : positioning[0];
+      segmentSourceDocumentIds = strategies.filter(doc => extractPositioning(doc.content_text).includes(positioning[0])).map(doc => doc.id);
+      if (labels.length === 1) segmentSourceDocumentIds.push(...matches.map(match => match.id));
+    }
+  }
+  if (segment) segment = segment.charAt(0).toLocaleUpperCase("pt-BR") + segment.slice(1);
   const needsReview: string[] = [];
   if (!jobs.length) needsReview.push("Documento de Descrição de Cargos e Funções não encontrado.");
   else if (!jobTitles.length) needsReview.push("O sumário de Cargos e Funções não contém uma lista de cargos identificáveis. Revisar a extração do documento original.");
-  if (strategies.length && segments.length !== 1) {
+  if (strategies.length && !segment) {
     needsReview.push(segments.length === 0
       ? "Segmento de atuação não identificado no sumário estratégico."
       : "Há mais de um segmento identificado; confirmar o segmento da empresa.");
@@ -128,7 +174,8 @@ export function extractCorporateV2LibraryOptions(
   return {
     jobTitles,
     departments,
-    segment: segments.length === 1 ? segments[0] : null,
+    segment,
+    segmentSourceDocumentIds,
     jobsSourceDocumentIds: jobs.map((doc) => doc.id),
     strategySourceDocumentIds: strategies.map((doc) => doc.id),
     needsReview,

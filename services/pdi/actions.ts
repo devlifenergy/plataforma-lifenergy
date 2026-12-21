@@ -68,6 +68,7 @@ function documentTitleForCategory(category: CorporateDocumentCategory) {
 
 function revalidatePdiAndLibrary() {
   revalidatePath("/painel/pdi");
+  revalidatePath("/painel/pdi-corporativo");
   revalidatePath("/painel/biblioteca");
   revalidatePath("/painel/logomarca");
 }
@@ -320,7 +321,7 @@ export async function savePdiContext(formData: FormData) {
     const dataInicio = clean(formData.get("pdi_start_date"));
     if (dataInicio) {
       const date = new Date(dataInicio + "T00:00:00Z");
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(dataInicio) ||
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dataInicio) ||
           !Number.isFinite(date.getTime()) || date.toISOString().slice(0,10) !== dataInicio) {
         throw new Error("Data de início inválida.");
       }

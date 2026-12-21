@@ -208,15 +208,15 @@ Gere um sumário técnico estruturado com:
 3. Competências, comportamentos, responsabilidades ou prioridades identificadas.
 4. Possíveis usos do documento para orientar o PDI Corporativo.
 5. Limites: o que o documento não informa.
-6. EXTRAÇÃO ESTRUTURADA (somente quando encontrada literalmente no texto-fonte):
+6. EXTRAÇÃO ESTRUTURADA (sempre fundamentada no texto-fonte):
    - Para a categoria Descrição de cargos e funções, acrescente linhas separadas:
      Cargos identificados: <lista de cargos com nomes exatos separados por ponto e vírgula>
      Áreas identificadas: <lista de áreas ou departamentos com nomes exatos separados por ponto e vírgula>
      Se uma dessas listas não constar claramente, NÃO inclua a respectiva linha.
    - Para a categoria Estratégia, metas ou prioridades corporativas, acrescente:
-     Segmento de atuação: <segmento explicitamente informado no documento>
-     Se o segmento não constar claramente, NÃO inclua a linha.
-   - Não deduza cargo, área ou segmento a partir de atividades genéricas, exemplos ou conhecimento externo.
+     Segmento de atuação: <segmento identificado a partir da atividade econômica, posicionamento e oferta de serviços descritos no documento, mesmo sem rótulo literal>
+     Use uma denominação curta, sem inventar CNAE ou classificação externa. Se as informações forem insuficientes ou contraditórias, NÃO inclua a linha.
+   - Não deduza cargos ou áreas a partir de atividades genéricas, exemplos ou conhecimento externo. Para segmento, só sintetize evidências inequívocas do negócio descrito.
 
 CONTEÚDO EXTRAÍDO:
 ${source}`;

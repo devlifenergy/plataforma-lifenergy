@@ -89,6 +89,13 @@ export type PdiContextRecord = {
   current_challenges: string | null;
   development_priorities: string | null;
   career_direction: string | null;
+  functional_level?: string | null;
+  responsibilities?: string | null;
+  strategic_delivery?: string | null;
+  current_indicators?: string | null;
+  resources_and_support?: string | null;
+  lifenergy_responsible_name?: string | null;
+  pdi_start_date?: string | null;
 };
 
 export function getCorporateDocumentCategoryLabel(category: string) {
@@ -124,11 +131,11 @@ export async function loadPdiContextAndCorporateKnowledge(params: {
 }) {
   const admin = createAdminClient();
 
-  const [{ data: context }, { data: documents, error: documentsError }] = await Promise.all([
+  const [{ data: context, error: contextError }, { data: documents, error: documentsError }] = await Promise.all([
     admin
       .from("pdi_contexts")
       .select(
-        "id, journey_response_id, pdi_type, person_type, current_job_title, current_area, manager_name, context_summary, current_situation, current_challenges, development_priorities, career_direction"
+        "id, journey_response_id, pdi_type, person_type, current_job_title, current_area, manager_name, context_summary, current_situation, current_challenges, development_priorities, career_direction" + (params.pdiType === "corporate" ? ", functional_level, responsibilities, strategic_delivery, current_indicators, resources_and_support, lifenergy_responsible_name, pdi_start_date" : "")
       )
       .eq("organization_id", params.organizationId)
       .eq("journey_response_id", params.responseId)
@@ -141,6 +148,7 @@ export async function loadPdiContextAndCorporateKnowledge(params: {
       .order("created_at", { ascending: false }),
   ]);
 
+  if (contextError) throw new Error(contextError.message);
   if (documentsError) {
     throw new Error(documentsError.message);
   }
