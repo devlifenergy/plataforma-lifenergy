@@ -1,3 +1,4 @@
+import { extractCorporateV2LibraryOptions } from "./corporateV2Library";
 "use server";
 
 import { revalidatePath } from "next/cache";
@@ -289,6 +290,51 @@ export async function savePdiContext(formData: FormData) {
     throw new Error("Você não tem permissão para atualizar este contexto de PDI.");
   }
 
+  let corporateV2Fields: Record<string, string | null> = {};
+  if (pdiType === "corporate") {
+    const { data: docs, error: docsError } = await supabase
+      .from("organization_documents")
+      .select("id, category, content_text")
+      .eq("organization_id", response.organization_id)
+      .eq("status", "active");
+    if (docsError) throw new Error(docsError.message);
+    const options = extractCorporateV2LibraryOptions(docs ?? []);
+    const cargo = clean(formData.get("current_job_title"));
+    const area = clean(formData.get("current_area"));
+    const nivel = clean(formData.get("functional_level"));
+    const atribuicoes = clean(formData.get("responsibilities"));
+    const entrega = clean(formData.get("strategic_delivery"));
+    if (!options.jobTitles.includes(cargo)) {
+      throw new Error("Selecione um cargo da Biblioteca Corporativa. Se a lista estiver vazia, revise a extração do documento.");
+    }
+    if (area && !options.departments.includes(area)) {
+      throw new Error("A área selecionada não consta da Biblioteca Corporativa.");
+    }
+    if (!["Operacional","Técnico ou analítico","Supervisão","Coordenação","Gerência","Diretoria","Presidência"].includes(nivel)) {
+      throw new Error("Nível funcional inválido.");
+    }
+    if (!atribuicoes || !entrega) {
+      throw new Error("Preencha atribuições e entrega estratégica esperada.");
+    }
+    const dataInicio = clean(formData.get("pdi_start_date"));
+    if (dataInicio) {
+      const date = new Date(dataInicio + "T00:00:00Z");
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(dataInicio) ||
+          !Number.isFinite(date.getTime()) || date.toISOString().slice(0,10) !== dataInicio) {
+        throw new Error("Data de início inválida.");
+      }
+    }
+    corporateV2Fields = {
+      functional_level: nivel,
+      responsibilities: atribuicoes,
+      strategic_delivery: entrega,
+      current_indicators: nullable(formData.get("current_indicators")),
+      resources_and_support: nullable(formData.get("resources_and_support")),
+      lifenergy_responsible_name: nullable(formData.get("lifenergy_responsible_name")),
+      pdi_start_date: dataInicio || null,
+    };
+  }
+
   const { error } = await supabase.from("pdi_contexts").upsert(
     {
       organization_id: response.organization_id,
@@ -303,6 +349,7 @@ export async function savePdiContext(formData: FormData) {
       current_challenges: nullable(formData.get("current_challenges")),
       development_priorities: nullable(formData.get("development_priorities")),
       career_direction: nullable(formData.get("career_direction")),
+      ...corporateV2Fields,
       updated_by: profile.id,
     },
     { onConflict: "journey_response_id" }
@@ -387,7 +434,7 @@ export async function listPdiPageData() {
         supabase
           .from("pdi_contexts")
           .select(
-            "id, journey_response_id, pdi_type, person_type, current_job_title, current_area, manager_name, context_summary, current_situation, current_challenges, development_priorities, career_direction"
+            "id, journey_response_id, pdi_type, person_type, current_job_title, current_area, manager_name, context_summary, current_situation, current_challenges, development_priorities, career_direction, functional_level, responsibilities, strategic_delivery, current_indicators, resources_and_support, lifenergy_responsible_name, pdi_start_date"
           )
           .in("journey_response_id", responseIds),
         supabase
