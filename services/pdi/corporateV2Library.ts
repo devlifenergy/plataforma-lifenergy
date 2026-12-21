@@ -64,24 +64,50 @@ function extractLabeledList(text: string, labels: RegExp): string[] {
   return unique(output);
 }
 
+
+/** Captura linhas da seção "Cargos e reporte", sem converter outros títulos em cargo. */
+function extractJobRoleRows(text: string): string[] {
+  const lines = text.split(/\\r?\\n/);
+  let inRoles = false;
+  const roles: string[] = [];
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (/^[-•*]?\\s*Cargos e reporte\\s*:/i.test(line)) { inRoles = true; continue; }
+    if (inRoles && (/^\\d+(?:\\.\\d+)*\\s+/.test(line) || /^[-•*]?\\s*(?:Objetivos|Competências|Responsabilidades|Áreas)\\s*:/i.test(line))) break;
+    if (!inRoles) continue;
+    const m = /^[-•*]\\s+(.+?)\\s*(?:→|->)\\s*reporta\\b/i.exec(line);
+    if (m && plausibleLabel(m[1])) roles.push(m[1]);
+  }
+  return unique(roles);
+}
+
+function extractAreaRows(text: string): string[] {
+  const row = text.split(/\\r?\\n/).find((line) => /^[-•*]?\\s*Áreas de entrega\\s*:/i.test(line.trim()));
+  if (!row) return [];
+  const value = row.replace(/^[-•*]?\\s*Áreas de entrega\\s*:\\s*/i, "").replace(/\\.$/, "");
+  return unique(value.split(/\\s*;\\s*/).filter(plausibleLabel));
+}
+
 export function extractCorporateV2LibraryOptions(
   documents: Pick<OrganizationDocumentForPdi, "id" | "category" | "content_text">[]
 ): CorporateV2LibraryOptions {
   const jobs = documents.filter((doc) => doc.category === "jobs_roles" && doc.content_text.trim());
   const strategies = documents.filter((doc) => doc.category === "strategy_priorities" && doc.content_text.trim());
 
-  const jobTitles = unique(jobs.flatMap((doc) =>
-    extractLabeledList(
+  const jobTitles = unique(jobs.flatMap((doc) => [
+    ...extractJobRoleRows(doc.content_text),
+    ...extractLabeledList(
       doc.content_text,
       /^(?:[-•*]\s*)?(?:cargos? identificados?|cargos? listados?|cargos? existentes?|lista de cargos?|funções identificadas)\s*:\s*(.+)$/i
     )
-  ));
-  const departments = unique(jobs.flatMap((doc) =>
-    extractLabeledList(
+  ]));
+  const departments = unique(jobs.flatMap((doc) => [
+    ...extractAreaRows(doc.content_text),
+    ...extractLabeledList(
       doc.content_text,
       /^(?:[-•*]\s*)?(?:áreas? identificadas?|departamentos? identificados?|lista de áreas?|lista de departamentos?)\s*:\s*(.+)$/i
     )
-  ));
+  ]));
   const segments = unique(strategies.flatMap((doc) =>
     extractLabeledList(
       doc.content_text,
