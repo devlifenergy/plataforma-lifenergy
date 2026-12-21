@@ -51,6 +51,7 @@ export interface CorporatePdiV2Competency {
   observableBehavior: string;
   expectedDelivery: string;
   evidence: CorporatePdiV2Evidence[];
+  proposedComplexity: number; // proposed role complexity, not assessment
   priority: "essential" | "important" | "complementary";
 }
 
@@ -94,6 +95,9 @@ export interface CorporatePdiV2Draft {
   competencies: CorporatePdiV2Competency[];
   objectives: CorporatePdiV2Objective[];
   initialSynthesis: string;
+  resources: string;
+  coverSummary: { today: string; day30: string; day90: string; day180: string; firstSteps: string; support: string };
+  developmentCycle: { diagnose: string; decode: string; develop: string; sustain: string };
   strategicDirection: string;
   proposedSupport: string[];
   /** A saída contém critérios de revisão para uso externo, não dados de acompanhamento. */
@@ -161,6 +165,7 @@ export function validateCorporatePdiV2Draft(
       errors.push("Código de competência ausente ou duplicado.");
     }
     codes.add(competency.code);
+    if (!required(competency.name) || !required(competency.definition) || !Number.isInteger(competency.proposedComplexity) || competency.proposedComplexity < 1 || competency.proposedComplexity > 5) errors.push("Competência sem definição ou complexidade proposta válida.");
     if (!required(competency.observableBehavior) || !required(competency.expectedDelivery)) {
       errors.push(`Competência ${competency.code}: comportamento e entrega obrigatórios.`);
     }
@@ -186,25 +191,30 @@ export function validateCorporatePdiV2Draft(
     if (!required(obj.expectedDelivery) || !required(obj.acceptanceCriterion)) {
       errors.push("Objetivo sem entrega verificável ou critério de aceite.");
     }
+    if (!required(obj.objective) || !obj.evidence.length || !obj.actions.length || !obj.indicators.length) errors.push("Objetivo sem conteúdo, evidência, ação ou indicador.");
     for (const action of obj.actions) {
-      if (!Number.isInteger(action.dueDay) || action.dueDay < 1 || action.dueDay > 180) {
+      if (!Number.isInteger(action.dueDay) || action.dueDay < 1 || action.dueDay > obj.milestone) {
         errors.push("Prazo de ação fora da janela de 180 dias.");
       }
-      if (!required(action.responsible) || !required(action.expectedEvidence)) {
+      if (!required(action.description) || !required(action.responsible) || !required(action.expectedEvidence)) {
         errors.push("Ação sem responsável ou evidência esperada.");
       }
     }
     for (const indicator of obj.indicators) {
-      if (!required(indicator.unit) || !required(indicator.source) ||
+      if (!required(indicator.name) || !required(indicator.proposedTarget) || !required(indicator.unit) || !required(indicator.source) ||
           !required(indicator.formulaOrCriterion)) {
         errors.push("Indicador sem unidade, fonte ou critério.");
       }
       if (!Number.isInteger(indicator.dueDay) || indicator.dueDay < 1 ||
-          indicator.dueDay > 180) {
+          indicator.dueDay > obj.milestone) {
         errors.push("Prazo de indicador inválido.");
       }
     }
   }
-  if (!draft.objectives.length) errors.push("O PDI deve conter objetivos de desenvolvimento.");
+  for (const milestone of CORPORATE_PDI_V2_MILESTONES) {
+    if (!draft.objectives.some(o => o.milestone === milestone)) errors.push(`Marco ${milestone} dias ausente.`);
+    if (!draft.reviewCriteria.some(o => o.milestone === milestone && required(o.criterion))) errors.push(`Critério de revisão para ${milestone} dias ausente.`);
+  }
+  if (!required(draft.resources) || !draft.proposedSupport.length || Object.values(draft.coverSummary).some(v => !required(v)) || Object.values(draft.developmentCycle).some(v => !required(v))) errors.push("Síntese, recursos ou ciclo de desenvolvimento incompletos.");
   return { valid: errors.length === 0, errors };
 }

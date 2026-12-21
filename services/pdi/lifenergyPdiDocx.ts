@@ -730,3 +730,106 @@ export function buildLifenergyPdiDocx(
 
   return createZip(entries);
 }
+
+/** Separate, prospective V2 renderer. The historical renderer above is unchanged. */
+export function buildCorporateV2Docx(
+  data: import("../reports/lifenergyV1Types").LifenergyV1ReportData,
+  draft: import("./corporateV2Model").CorporatePdiV2Draft,
+  source: import("./corporateV2AI").CorporateV2Source
+) {
+  const c = draft.context;
+  const summary = draft.coverSummary;
+  const rank = {essential:"1 — Essencial",important:"2 — Importante",complementary:"3 — Complementar"};
+  const status = {reported:"Relatado",hypothesis:"Hipótese",proposed:"Proposta",not_evaluated:"Não avaliado"};
+  const label = (e: import("./corporateV2Model").CorporatePdiV2Evidence) => e.origin === "lifenergy" ? "Relatório Lifenergy V2" :
+    e.origin === "operational_context" ? "Contexto operacional" : source.corporateDocuments.find(d=>d.id===e.sourceId)?.title || e.sourceId;
+  const sources = (es: import("./corporateV2Model").CorporatePdiV2Evidence[]) => es.map(e=>paragraph(status[e.status]+": "+label(e)+" — "+e.description+" ["+e.sourceId+" | "+e.sourceVersion+"]",{size:18,color:"536566"})).join("");
+  const textOr = (v: unknown) => cleanXmlText(v) || "Não informado";
+  const pageBreak = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+  const card = (title: string, detail: string, fill: string, dark = false) =>
+    '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblCellMar><w:top w:w="120" w:type="dxa"/><w:left w:w="220" w:type="dxa"/><w:bottom w:w="120" w:type="dxa"/><w:right w:w="220" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tr><w:tc><w:tcPr><w:tcW w:w="9900" w:type="dxa"/><w:shd w:fill="'+fill+'"/></w:tcPr>'+
+    paragraph(title,{bold:true,color:dark?"FFFFFF":"146B69",size:dark?32:22})+
+    paragraph(detail,{color:dark?"FFFFFF":"263E41",size:dark?23:20})+'</w:tc></w:tr></w:tbl>';
+  const body: string[] = [
+    card("Plano Lifenergy de Desenvolvimento Corporativo.",c.jobTitle+" · "+c.organizationName,"075A59",true),
+    paragraph(data.response.full_name+"  |  Proposta para pactuação · 180 dias",{color:"146B69",bold:true,size:20}),
+    card("Onde queremos chegar",c.strategicDelivery,"D9EEEA"),
+    card("Hoje / O que sabemos",summary.today,"F0F6F4"),
+    card("30 dias",summary.day30,"E5F1ED"),
+    card("90 dias",summary.day90,"D9EEEA"),
+    card("180 dias",summary.day180,"C7E6E0"),
+    paragraph("Primeiros passos: "+summary.firstSteps,{size:20}),
+    paragraph("Apoio: "+summary.support,{size:20}),
+    pageBreak,
+    heading1("1. Identificação"),
+    fieldLine("Profissional",data.response.full_name),fieldLine("Empresa",c.organizationName),fieldLine("Segmento",c.segment),
+    fieldLine("Cargo",c.jobTitle),fieldLine("Área",textOr(c.department)),fieldLine("Nível funcional",c.functionalLevel),
+    fieldLine("Aplicação",data.journey.code),fieldLine("Data da aplicação",formatDate(data.response.application_date)),
+    fieldLine("Horizonte","180 dias a partir da data pactuada"),
+    paragraph("Plano proposto para validação conjunta. Não constitui avaliação de desempenho ou registro de evolução."),
+    heading1("2. Entrega estratégica esperada"),paragraphs(c.strategicDelivery),heading2("Atribuições e responsabilidades"),paragraphs(c.responsibilities),
+    fieldLine("Desafios informados",textOr(c.challenges)),fieldLine("Indicadores atuais",textOr(c.currentIndicators)),fieldLine("Recursos e apoio informados",textOr(c.resourcesAndSupport)),
+    heading1("3. Síntese Lifenergy e recursos individuais"),paragraphs(draft.initialSynthesis),paragraphs(draft.resources),
+  ];
+  // All values below are read from the archived calculation, without recalculation.
+  const calc = source.report.calculation;
+  const pct = (n: unknown) => typeof n === "number" && Number.isFinite(n) ? (n*100).toFixed(1).replace(".",",")+"%" : "Não disponível";
+  const vortex=calc?.aggregates?.vortex;
+  body.push(heading2("Energia e trajetória — dados do relatório de origem"),
+    table([["Vórtice","Energia total (revelada + projeção)","Energia diretamente revelada"],...(["consigo","outro","todo"] as const).map(k=>[({consigo:"Relação consigo",outro:"Relação com o outro",todo:"Relação com o todo"})[k],pct(vortex?.[k]?.totalPct),pct(vortex?.[k]?.measuredPct)])],{widths:[3400,3200,3200]}),
+    paragraph("Medidas do modelo Lifenergy arquivado; não representam notas de competência ou desempenho."),
+    fieldLine("Clareza",pct(calc?.clarityMean)),fieldLine("Fração medida",pct(calc?.measuredFraction)),fieldLine("Transformação",pct(calc?.transformationMean)),
+    paragraph("Os pontos de conexão utilizados na matriz abaixo são vinculados à trilha arquivada, sem novas classificações."),
+    heading1("4. Direção de desenvolvimento"),paragraphs(draft.strategicDirection),
+    heading1("5. Matriz pessoa–contexto–entrega"));
+  for (const comp of draft.competencies) {
+    body.push(heading2(comp.code+" · "+comp.name+" | "+rank[comp.priority]),paragraphs(comp.definition),
+      fieldLine("Ponto de conexão",comp.connectionPoint||"Não associado"),fieldLine("Comportamento observável",comp.observableBehavior),fieldLine("Entrega esperada",comp.expectedDelivery),
+      fieldLine("Complexidade requerida proposta",comp.proposedComplexity+" de 5"),fieldLine("Nível atual","Não avaliado"),sources(comp.evidence));
+  }
+  body.push(paragraph("Escala proposta de complexidade do trabalho: 1 execução orientada; 2 execução autônoma; 3 análise e integração; 4 coordenação complexa; 5 direção estratégica. Não é uma nota do profissional."),
+    heading1("6. Ciclo Lifenergy 4D"),
+    table([["Movimento","Aplicação proposta"],["D1 Diagnosticar",draft.developmentCycle.diagnose],["D2 Decodificar",draft.developmentCycle.decode],["D3 Desenvolver",draft.developmentCycle.develop],["D4 Durabilizar",draft.developmentCycle.sustain]],{widths:[2700,7100]}),
+    heading1("7. Sequência priorizada"),
+    table([["Prioridade","Competência","Entrega"],...draft.competencies.slice().sort((a,b)=>rank[a.priority].localeCompare(rank[b.priority])).map(x=>[rank[x.priority],x.name,x.expectedDelivery])],{widths:[2100,3100,4600]}),
+    heading1("8. Objetivos de 30, 90 e 180 dias"));
+  for (const day of [30,90,180]) {
+    body.push(heading2(day+" dias"));
+    for (const o of draft.objectives.filter(x=>x.milestone===day)) {
+      body.push(paragraph(o.competencyCode+" — "+o.objective,{bold:true}),fieldLine("Entrega",o.expectedDelivery),fieldLine("Aceite",o.acceptanceCriterion),sources(o.evidence));
+    }
+  }
+  body.push(heading1("9. Plano de ação e práticas de desenvolvimento"));
+  for (const o of draft.objectives) {
+    body.push(heading2(o.milestone+" dias · "+o.competencyCode));
+    for (const a of o.actions) body.push(paragraph(a.description,{bold:true}),fieldLine("Prazo","Dia "+a.dueDay),fieldLine("Responsável",a.responsible),fieldLine("Apoio",textOr(a.support)),fieldLine("Dependências",a.dependencyCodes?.join(", ")||"Nenhuma indicada"),fieldLine("Evidência esperada",a.expectedEvidence));
+  }
+  body.push(paragraph("Atividade reflexiva Lifenergy: a selecionar no catálogo homologado, se pertinente. Nenhum enunciado foi criado automaticamente."),
+    heading1("10. Apoio organizacional"),...draft.proposedSupport.map(x=>paragraph(x)),
+    heading1("11. Indicadores e evidências"));
+  for (const o of draft.objectives) {
+    body.push(heading2(o.milestone+" dias · "+o.competencyCode));
+    for (const i of o.indicators) body.push(paragraph(i.name,{bold:true}),fieldLine("Unidade",i.unit),fieldLine("Fórmula ou critério",i.formulaOrCriterion),fieldLine("Fonte prevista",i.source),fieldLine("Linha de base",i.baseline??"Não avaliada"),fieldLine("Meta proposta",i.proposedTarget),fieldLine("Prazo","Dia "+i.dueDay));
+  }
+  body.push(heading1("12. Critérios de avaliação propostos"),paragraph("O aceite de cada entrega deve ser pactuado pela liderança, com base na evidência indicada no plano. Não há avaliação efetuada nem pontuação atribuída."),
+    heading1("13. Critérios de revisão e sustentação"),...draft.reviewCriteria.map(x=>fieldLine(x.milestone+" dias",x.criterion)),
+    heading1("14. Referências e rastreabilidade"),
+    fieldLine("Relatório Lifenergy V2",source.sourceReportId+" | "+source.sourceReportVersion),fieldLine("Data do relatório",formatDate(source.sourceReportCreatedAt)),
+    fieldLine("Contexto operacional","contexto_operacional_v2 | "+data.response.id),
+    ...source.corporateDocuments.map(d=>fieldLine(d.title,d.id+" | "+(d.updated_at||d.created_at))),
+    heading1("15. Arquitetura da proposta"),paragraph("Relatório Lifenergy V2 arquivado + contexto operacional validado + Biblioteca Corporativa → matriz de competências → objetivos, ações, indicadores e documento. Sem recálculo do relatório e sem retroalimentação."),
+    heading1("16. Formalização"),fieldLine("Liderança responsável",c.leaderName||"A preencher na pactuação"),fieldLine("Responsável Lifenergy",c.lifenergyResponsibleName||"A preencher na pactuação"),fieldLine("Data de início",c.startDate||"A definir na pactuação"),
+    paragraph("Assinatura do profissional: __________________________________"),paragraph("Assinatura da liderança: __________________________________"),paragraph("Assinatura do responsável Lifenergy: _________________________"));
+  const document = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>'+body.join("")+'<w:sectPr><w:headerReference w:type="default" r:id="rId3"/><w:footerReference w:type="default" r:id="rId2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1550" w:right="1000" w:bottom="1050" w:left="1000" w:header="450" w:footer="450" w:gutter="0"/></w:sectPr></w:body></w:document>';
+  const logoMedia=getOrganizationLogoMedia(data);
+  const entries: Array<{name:string;data:string|Buffer}>=[
+    {name:"[Content_Types].xml",data:contentTypesXml},{name:"_rels/.rels",data:relsXml},
+    {name:"docProps/core.xml",data:coreXml().replace(/<cp:keywords>.*?<\/cp:keywords>/,"<cp:keywords>PDI Corporativo Lifenergy V2 · 1.5.29</cp:keywords>")},{name:"docProps/app.xml",data:appXml},
+    {name:"word/_rels/document.xml.rels",data:documentRelsXml},{name:"word/_rels/header1.xml.rels",data:buildHeaderRelsXml(logoMedia)},
+    {name:"word/styles.xml",data:stylesXml.replaceAll("0F2D4A","146B69")},{name:"word/footer1.xml",data:footerXml.replace("Plataforma Lifenergy · PDI Lifenergy · Biblioteca Corporativa Inteligente","Lifenergy Digital · PDI Corporativo V2")},
+    {name:"word/header1.xml",data:buildLogoHeaderXml(data,"Lifenergy Digital","PDI Corporativo V2 · Proposta para pactuação")},
+    {name:"word/document.xml",data:document},
+  ];
+  if(logoMedia) entries.push({name:"word/media/company_logo."+logoMedia.extension,data:logoMedia.buffer});
+  return createZip(entries);
+}
