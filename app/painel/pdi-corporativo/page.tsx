@@ -4,6 +4,8 @@ import { LicenseBalanceCards } from "@/components/application/LicenseBalanceCard
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { listPdiPageData, savePdiContext } from "@/services/pdi/actions";
+import { extractCorporateV2LibraryOptions } from "@/services/pdi/corporateV2Library";
+import { CORPORATE_PDI_FUNCTIONAL_LEVELS } from "@/services/pdi/corporateV2Model";
 import { getCorporateDocumentCategoryLabel } from "@/services/pdi/corporateKnowledge";
 import { getCurrentOrganizationLicenseSummary } from "@/services/licensing/licenseGuard";
 
@@ -13,16 +15,17 @@ function formatCpf(value: string | null) { const d = normalizeCpf(value); return
 function Field({ name, label, value, required = false }: { name: string; label: string; value?: string | null; required?: boolean }) {
   return <label className="block"><span className="mb-2 block text-sm font-semibold text-slate-700">{label}{required ? " *" : ""}</span><input name={name} required={required} defaultValue={value ?? ""} className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-[#00838F]" /></label>;
 }
-function Area({ name, label, value }: { name: string; label: string; value?: string | null }) {
-  return <label className="block"><span className="mb-2 block text-sm font-semibold text-slate-700">{label}</span><textarea name={name} rows={3} defaultValue={value ?? ""} className="w-full rounded-xl border border-slate-300 px-4 py-3 leading-6 outline-none focus:border-[#00838F]" /></label>;
+function Area({ name, label, value, required = false }: { name: string; label: string; value?: string | null; required?: boolean }) {
+  return <label className="block"><span className="mb-2 block text-sm font-semibold text-slate-700">{label}{required ? " *" : ""}</span><textarea name={name} required={required} rows={3} defaultValue={value ?? ""} className="w-full rounded-xl border border-slate-300 px-4 py-3 leading-6 outline-none focus:border-[#00838F]" /></label>;
 }
 
 export default async function PdiCorporativoPage() {
-  const [{ candidates, libraryStatus }, licenseSummary] = await Promise.all([
+  const [{ candidates, libraryStatus, documents }, licenseSummary] = await Promise.all([
     listPdiPageData(),
     getCurrentOrganizationLicenseSummary(),
   ]);
   const missingLabels = libraryStatus.missing.map(getCorporateDocumentCategoryLabel);
+  const corporateOptions = extractCorporateV2LibraryOptions(documents);
   const reportCandidates = (candidates as any[]).filter((candidate) => Boolean(candidate.generatedReport));
   const groups = new Map<string, any[]>();
   for (const candidate of reportCandidates) {
@@ -84,16 +87,51 @@ export default async function PdiCorporativoPage() {
                     <form action={savePdiContext} className="mt-4 space-y-4">
                       <input type="hidden" name="journey_response_id" value={candidate.responseId} />
                       <input type="hidden" name="pdi_type" value="corporate" />
+                      <p className="text-sm text-slate-600">Cargos, áreas e segmento são obtidos da Biblioteca Corporativa desta empresa. Nome da empresa e segmento não são campos deste formulário.</p>
+                      {corporateOptions.needsReview.length > 0 ? (
+                        <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+                          {corporateOptions.needsReview.join(" ")}
+                        </div>
+                      ) : null}
                       <div className="grid gap-4 md:grid-cols-2">
-                        <Field name="current_job_title" label="Cargo atual" value={ctx?.current_job_title} required />
-                        <Field name="current_area" label="Área" value={ctx?.current_area} />
-                        <Field name="manager_name" label="Gestor imediato" value={ctx?.manager_name} />
+                        <label className="block">
+                          <span className="mb-2 block text-sm font-semibold text-slate-700">Cargo do profissional *</span>
+                          <select name="current_job_title" required defaultValue={ctx?.current_job_title ?? ""} className="w-full rounded-xl border border-slate-300 px-4 py-3">
+                            <option value="">Selecione o cargo</option>
+                            {corporateOptions.jobTitles.map((title) => <option key={title} value={title}>{title}</option>)}
+                          </select>
+                        </label>
+                        <label className="block">
+                          <span className="mb-2 block text-sm font-semibold text-slate-700">Área ou departamento (opcional)</span>
+                          <select name="current_area" defaultValue={ctx?.current_area ?? ""} className="w-full rounded-xl border border-slate-300 px-4 py-3">
+                            <option value="">Não informado</option>
+                            {corporateOptions.departments.map((area) => <option key={area} value={area}>{area}</option>)}
+                          </select>
+                        </label>
+                        <label className="block">
+                          <span className="mb-2 block text-sm font-semibold text-slate-700">Nível funcional *</span>
+                          <select name="functional_level" required defaultValue={ctx?.functional_level ?? ""} className="w-full rounded-xl border border-slate-300 px-4 py-3">
+                            <option value="">Selecione o nível</option>
+                            {CORPORATE_PDI_FUNCTIONAL_LEVELS.map((level) => <option key={level} value={level}>{level}</option>)}
+                          </select>
+                        </label>
                       </div>
-                      <Area name="context_summary" label="Contexto atual" value={ctx?.context_summary} />
-                      <Area name="current_situation" label="Situação atual" value={ctx?.current_situation} />
-                      <Area name="current_challenges" label="Desafios atuais" value={ctx?.current_challenges} />
-                      <Area name="development_priorities" label="Prioridades de desenvolvimento" value={ctx?.development_priorities} />
-                      <Area name="career_direction" label="Direcionamento de carreira / desenvolvimento" value={ctx?.career_direction} />
+                      <Area name="responsibilities" label="Principais atribuições e responsabilidades" value={ctx?.responsibilities} required />
+                      <Area name="strategic_delivery" label="Entrega estratégica esperada" value={ctx?.strategic_delivery} required />
+                      <Area name="current_challenges" label="Principais desafios profissionais" value={ctx?.current_challenges} />
+                      <Area name="current_indicators" label="Indicadores e resultados atuais" value={ctx?.current_indicators} />
+                      <Area name="resources_and_support" label="Recursos e apoios disponíveis" value={ctx?.resources_and_support} />
+                      <div className="border-t border-slate-200 pt-4">
+                        <h3 className="mb-3 font-semibold text-[#173A40]">Dados para formalização (opcionais nesta etapa)</h3>
+                        <div className="grid gap-4 md:grid-cols-2">
+                          <Field name="manager_name" label="Nome da liderança responsável" value={ctx?.manager_name} />
+                          <Field name="lifenergy_responsible_name" label="Responsável pelo acompanhamento Lifenergy" value={ctx?.lifenergy_responsible_name} />
+                          <label className="block">
+                            <span className="mb-2 block text-sm font-semibold text-slate-700">Data de início do PDI</span>
+                            <input type="date" name="pdi_start_date" defaultValue={ctx?.pdi_start_date ?? ""} className="w-full rounded-xl border border-slate-300 px-4 py-3" />
+                          </label>
+                        </div>
+                      </div>
                       <div className="flex justify-end"><Button type="submit">Salvar Contexto Operacional</Button></div>
                     </form>
                   </details>
